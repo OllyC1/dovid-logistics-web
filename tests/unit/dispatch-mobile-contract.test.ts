@@ -7,6 +7,7 @@ describe("dispatch mobile layout", () => {
   const rateCardsSource = readFileSync("src/app/(admin)/admin/rate-cards/page.tsx", "utf8");
   const riderOperationsSource = readFileSync("src/components/rider/delivery-operations-forms.tsx", "utf8");
   const provisionerSource = readFileSync("src/app/api/internal/e2e/accounts/route.ts", "utf8");
+  const controlledFixturesSource = readFileSync("src/features/testing/controlled-rider-fixtures.ts", "utf8");
 
   it("stacks dense bike controls before the small-screen breakpoint", () => {
     expect(source).not.toContain('className="grid grid-cols-2 gap-3"');
@@ -76,5 +77,14 @@ describe("dispatch mobile layout", () => {
     expect(provisionerSource).toContain("Buffer.byteLength(expected) < 32");
     expect(provisionerSource).toContain('.eq("created_by", userId).like("code", "E2E-%")');
     expect(provisionerSource).toContain('operational_status: "offline", assigned_rider_id: null');
+    expect(provisionerSource).toContain('app_metadata: { controlled_e2e: true, e2e_role: role }');
+    expect(provisionerSource).toContain('payload?.action === "create-rider-fixture"');
+    expect(provisionerSource).toContain('payload?.action === "cleanup-fixture"');
+    expect(provisionerSource).toContain('payload?.action === "fixture-status"');
+    expect(controlledFixturesSource).toContain("user.app_metadata?.controlled_e2e !== true");
+    expect(controlledFixturesSource).toContain('user.app_metadata?.e2e_role !== expectedRole');
+    expect(controlledFixturesSource).toContain('controlledE2E: true');
+    expect(controlledFixturesSource).toContain('(activeFixtureCount ?? 0) >= 4');
+    expect(controlledFixturesSource).not.toContain('"super_admin"');
   });
 });

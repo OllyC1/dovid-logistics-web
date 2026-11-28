@@ -9,6 +9,17 @@ if (existsSync(".env.local") && process.env.DOVID_LOCAL_E2E !== "true") loadEnvF
 type TestRole = "customer" | "admin" | "rider" | "super_admin";
 type TestAccount = { id: string; email: string; password: string; role: TestRole };
 type RiderFixture = { orderId: string; quoteId: string; pricingRuleId: string; paymentIntentId: string; runId?: string; vehicleId?: string; serviceAreaId?: string };
+type RiderFixtureStatus = {
+  deliveryStatus: string | null;
+  paymentStatus: string | null;
+  proofCount: number;
+  handoverCount: number;
+  returnCount: number;
+  expenseCount: number;
+  attemptStatus: string | null;
+  runAssignmentStatus: string | null;
+  runAssignmentReleased: boolean;
+};
 type MailpitMessage = { ID: string; To?: { Address?: string }[] };
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -32,6 +43,17 @@ const adminPermissions = [
   "zones.manage", "staff.suspend",
 ];
 
+async function provisionerRequest<T>(payload: Record<string, unknown>) {
+  if (!deployedBaseUrl || !provisioningSecret) throw new Error("Controlled deployed provisioner is unavailable");
+  const result = await fetch(`${deployedBaseUrl}/api/internal/e2e/accounts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-e2e-secret": provisioningSecret },
+    body: JSON.stringify(payload),
+  });
+  if (!result.ok) throw new Error(`Controlled provisioner returned ${result.status}`);
+  return await result.json() as T;
+}
+
 async function insertFixture(table: string, values: Record<string, unknown> | Record<string, unknown>[]) {
   const result = await admin.from(table).insert(values);
   if (result.error) throw result.error;
@@ -41,6 +63,17 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
   const customer = accounts.find((account) => account.role === "customer")!;
   const rider = accounts.find((account) => account.role === "rider")!;
   const administrator = accounts.find((account) => account.role === "admin")!;
+  if (canUseProvisioner) {
+    const { fixture } = await provisionerRequest<{ fixture: RiderFixture }>({
+      action: "create-rider-fixture",
+      customerId: customer.id,
+      administratorId: administrator.id,
+      riderId: rider.id,
+      withRun,
+    });
+    riderFixtures.push(fixture);
+    return fixture;
+  }
   const pricingRuleId = randomUUID();
   const quoteId = randomUUID();
   const orderId = randomUUID();
@@ -272,6 +305,10 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
 }
 
 async function cleanupRiderFixture(fixture: RiderFixture) {
+  if (canUseProvisioner) {
+    await provisionerRequest({ action: "cleanup-fixture", fixture });
+    return;
+  }
   const deleteBy = async (table: string, column: string, value: string) => {
     const result = await admin.from(table).delete().eq(column, value);
     if (result.error) throw result.error;
@@ -297,6 +334,36 @@ async function cleanupRiderFixture(fixture: RiderFixture) {
   await deleteBy("quotes", "id", fixture.quoteId);
   await deleteBy("pricing_rules", "id", fixture.pricingRuleId);
   if (fixture.serviceAreaId) await deleteBy("service_areas", "id", fixture.serviceAreaId);
+}
+
+async function readRiderFixtureStatus(fixture: RiderFixture): Promise<RiderFixtureStatus> {
+  if (canUseProvisioner) {
+    const { status } = await provisionerRequest<{ status: RiderFixtureStatus }>({
+      action: "fixture-status",
+      orderId: fixture.orderId,
+    });
+    return status;
+  }
+  const [{ data: order }, proof, handover, returned, expense, { data: attempt }, { data: runAssignment }] = await Promise.all([
+    admin.from("delivery_orders").select("delivery_status,payment_status").eq("id", fixture.orderId).single(),
+    admin.from("delivery_proofs").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId),
+    admin.from("parcel_custody_events").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId).eq("event_type", "handover_completed"),
+    admin.from("parcel_custody_events").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId).eq("event_type", "returned_to_sender"),
+    admin.from("delivery_expense_reports").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId),
+    admin.from("delivery_attempts").select("status").eq("order_id", fixture.orderId).maybeSingle(),
+    admin.from("run_assignments").select("status,released_at").eq("order_id", fixture.orderId).maybeSingle(),
+  ]);
+  return {
+    deliveryStatus: order?.delivery_status ?? null,
+    paymentStatus: order?.payment_status ?? null,
+    proofCount: proof.count ?? 0,
+    handoverCount: handover.count ?? 0,
+    returnCount: returned.count ?? 0,
+    expenseCount: expense.count ?? 0,
+    attemptStatus: attempt?.status ?? null,
+    runAssignmentStatus: runAssignment?.status ?? null,
+    runAssignmentReleased: Boolean(runAssignment?.released_at),
+  };
 }
 
 async function createAccount(role: TestRole, suffix: string) {
@@ -1253,7 +1320,7 @@ test("rider reaches only the rider workspace and its mobile menu responds immedi
 });
 
 test("rider completes a paid pickup and handover with proof on mobile", async ({ page }) => {
-  test.skip(!canUseAdminClient, "The full rider handover fixture runs only against the isolated local Supabase stack");
+  test.skip(!canRunLiveRoleChecks, "The full rider handover fixture requires controlled test provisioning");
   test.setTimeout(240_000);
   const fixture = await createRiderFixture();
   const rider = accounts.find((item) => item.role === "rider")!;
@@ -1294,24 +1361,19 @@ test("rider completes a paid pickup and handover with proof on mobile", async ({
   await expectCurrentMobilePage(page, "recorded recipient confirmation");
   await page.getByRole("button", { name: "Complete delivery" }).click();
   await expect.poll(async () => {
-    const { data } = await admin.from("delivery_orders").select("delivery_status").eq("id", fixture.orderId).single();
-    return data?.delivery_status;
+    return (await readRiderFixtureStatus(fixture)).deliveryStatus;
   }).toBe("delivered");
   await expect(page.getByText("delivered", { exact: true }).first()).toBeVisible();
   await expectCurrentMobilePage(page, "completed rider delivery");
-  const [{ count: proofCount }, { count: handoverCount }, { count: expenseCount }] = await Promise.all([
-    admin.from("delivery_proofs").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId),
-    admin.from("parcel_custody_events").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId).eq("event_type", "handover_completed"),
-    admin.from("delivery_expense_reports").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId),
-  ]);
-  expect(proofCount).toBe(1);
-  expect(handoverCount).toBe(1);
-  expect(expenseCount).toBe(1);
+  const completed = await readRiderFixtureStatus(fixture);
+  expect(completed.proofCount).toBe(1);
+  expect(completed.handoverCount).toBe(1);
+  expect(completed.expenseCount).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
 });
 
 test("rider reports a missed delivery and completes an authorized return on mobile", async ({ page }) => {
-  test.skip(!canUseAdminClient, "The full rider return fixture runs only against the isolated local Supabase stack");
+  test.skip(!canRunLiveRoleChecks, "The full rider return fixture requires controlled test provisioning");
   test.setTimeout(240_000);
   const fixture = await createRiderFixture({ withRun: true });
   const rider = accounts.find((item) => item.role === "rider")!;
@@ -1330,8 +1392,7 @@ test("rider reports a missed delivery and completes an authorized return on mobi
   await expect(page.getByRole("status")).toContainText("Delivery issue recorded");
 
   await expect.poll(async () => {
-    const { data } = await admin.from("delivery_attempts").select("id,status").eq("order_id", fixture.orderId).maybeSingle();
-    return data?.status;
+    return (await readRiderFixtureStatus(fixture)).attemptStatus;
   }).toBe("recipient_unavailable");
 
   await page.getByLabel("Open Rider workspace menu").click();
@@ -1359,15 +1420,11 @@ test("rider reports a missed delivery and completes an authorized return on mobi
   await page.getByLabel("Return notes (optional)").fill("Sender checked the parcel condition");
   await page.getByRole("button", { name: "Confirm parcel returned" }).click();
   await expect.poll(async () => {
-    const { data } = await admin.from("delivery_orders").select("delivery_status").eq("id", fixture.orderId).single();
-    return data?.delivery_status;
+    return (await readRiderFixtureStatus(fixture)).deliveryStatus;
   }).toBe("cancelled");
-  const [{ count: returnCount }, { data: runAssignment }] = await Promise.all([
-    admin.from("parcel_custody_events").select("id", { count: "exact", head: true }).eq("order_id", fixture.orderId).eq("event_type", "returned_to_sender"),
-    admin.from("run_assignments").select("status,released_at").eq("order_id", fixture.orderId).single(),
-  ]);
-  expect(returnCount).toBe(1);
-  expect(runAssignment?.status).toBe("returned");
-  expect(runAssignment?.released_at).toBeTruthy();
+  const returned = await readRiderFixtureStatus(fixture);
+  expect(returned.returnCount).toBe(1);
+  expect(returned.runAssignmentStatus).toBe("returned");
+  expect(returned.runAssignmentReleased).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
 });

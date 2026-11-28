@@ -2,6 +2,12 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { publicEnv } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  cleanupControlledRiderFixture,
+  createControlledRiderFixture,
+  getControlledRiderFixtureStatus,
+  type ControlledRiderFixture,
+} from "@/features/testing/controlled-rider-fixtures";
 
 export const dynamic = "force-dynamic";
 
@@ -47,14 +53,65 @@ function response(body: unknown, status = 200) {
 export async function POST(request: Request) {
   if (disabled(request)) return response({ error: "Not found" }, 404);
   if (!authorized(request)) return response({ error: "Unauthorized" }, 401);
-  const payload = await request.json().catch(() => null) as { action?: string; roles?: TestRole[]; userIds?: string[] } | null;
+  const payload = await request.json().catch(() => null) as {
+    action?: string;
+    roles?: TestRole[];
+    userIds?: string[];
+    customerId?: string;
+    administratorId?: string;
+    riderId?: string;
+    withRun?: boolean;
+    fixture?: ControlledRiderFixture;
+    orderId?: string;
+  } | null;
   const admin = createSupabaseAdminClient();
+
+  if (payload?.action === "create-rider-fixture") {
+    const ids = [payload.customerId, payload.administratorId, payload.riderId];
+    if (ids.some((id) => !id || !/^[0-9a-f-]{36}$/i.test(id))) return response({ error: "Invalid controlled identities" }, 400);
+    try {
+      const fixture = await createControlledRiderFixture(admin, {
+        customerId: payload.customerId!,
+        administratorId: payload.administratorId!,
+        riderId: payload.riderId!,
+      }, payload.withRun === true);
+      return response({ fixture }, 201);
+    } catch {
+      return response({ error: "Controlled rider fixture creation failed" }, 500);
+    }
+  }
+
+  if (payload?.action === "fixture-status") {
+    if (!payload.orderId || !/^[0-9a-f-]{36}$/i.test(payload.orderId)) return response({ error: "Invalid fixture order" }, 400);
+    try {
+      return response({ status: await getControlledRiderFixtureStatus(admin, payload.orderId) });
+    } catch {
+      return response({ error: "Controlled rider fixture was not found" }, 404);
+    }
+  }
+
+  if (payload?.action === "cleanup-fixture") {
+    const fixture = payload.fixture;
+    if (!fixture || ![fixture.orderId, fixture.quoteId, fixture.pricingRuleId, fixture.paymentIntentId, fixture.serviceAreaId]
+      .every((id) => /^[0-9a-f-]{36}$/i.test(id))) return response({ error: "Invalid controlled fixture" }, 400);
+    try {
+      await cleanupControlledRiderFixture(admin, fixture);
+      return response({ cleaned: true });
+    } catch {
+      return response({ error: "Controlled rider fixture cleanup failed" }, 500);
+    }
+  }
 
   if (payload?.action === "cleanup") {
     const userIds = [...new Set(payload.userIds ?? [])].filter((id) => /^[0-9a-f-]{36}$/i.test(id));
     if (userIds.length > 12) return response({ error: "Too many test identities" }, 400);
     let cleaned = 0;
     for (const userId of userIds) {
+      const { count: linkedFixtures, error: linkedFixtureError } = await admin.from("delivery_orders")
+        .select("id", { count: "exact", head: true })
+        .or(`customer_id.eq.${userId},rider_id.eq.${userId}`)
+        .like("order_reference", "DOV-RIDER-%");
+      if (linkedFixtureError || linkedFixtures) return response({ error: "Clean controlled rider fixtures before identities", cleaned }, 409);
       const { data: testVehicles, error: vehicleLookupError } = await admin.from("fleet_vehicles").select("id").eq("created_by", userId).like("code", "E2E-%");
       if (vehicleLookupError) return response({ error: "Controlled fleet fixture lookup failed", cleaned }, 500);
       for (const vehicle of testVehicles ?? []) {
@@ -83,7 +140,13 @@ export async function POST(request: Request) {
     for (const role of roles) {
       const email = `mobile-e2e-${role}-${suffix}@example.com`;
       const password = `E2e-${randomBytes(24).toString("base64url")}!`;
-      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: `Mobile ${role} check`, phone: "08000000000" } });
+      const created = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        app_metadata: { controlled_e2e: true, e2e_role: role },
+        user_metadata: { full_name: `Mobile ${role} check`, phone: "08000000000" },
+      });
       if (created.error || !created.data.user) throw created.error ?? new Error("Test identity creation failed");
       const id = created.data.user.id;
       accounts.push({ id, email, password, role });
