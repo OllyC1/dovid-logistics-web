@@ -2,46 +2,70 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { parseAuthCallbackUrl } from "@/lib/auth/callback";
+import { Button } from "@/components/ui/button";
+import { parseAuthCallbackUrl, type AuthCallback } from "@/lib/auth/callback";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+
+type OtpCallback = Extract<AuthCallback, { method: "otp" }>;
+
+async function verify(callback: Exclude<AuthCallback, { method: "error" }>) {
+  const supabase = createSupabaseBrowserClient();
+  const result = callback.method === "otp"
+    ? await supabase.auth.verifyOtp({ token_hash: callback.tokenHash, type: callback.type })
+    : await supabase.auth.setSession({ access_token: callback.accessToken, refresh_token: callback.refreshToken });
+  if (result.error) throw result.error;
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) throw error ?? new Error("Verified user unavailable");
+  window.location.replace(callback.next);
+}
 
 export default function AuthCompletePage() {
   const [failed, setFailed] = useState(false);
+  const [recovery, setRecovery] = useState<OtpCallback | null>(null);
+  const [working, setWorking] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function completeAuthentication() {
       const callback = parseAuthCallbackUrl(window.location.href);
-      window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(callback.next)}`);
       if (callback.method === "error") {
+        window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(callback.next)}`);
         if (active) setFailed(true);
         return;
       }
-
-      const supabase = createSupabaseBrowserClient();
-      const result = callback.method === "otp"
-        ? await supabase.auth.verifyOtp({ token_hash: callback.tokenHash, type: callback.type })
-        : await supabase.auth.setSession({ access_token: callback.accessToken, refresh_token: callback.refreshToken });
-      if (result.error) {
-        if (active) setFailed(true);
+      if (callback.method === "otp" && callback.type === "recovery") {
+        if (active) setRecovery(callback);
         return;
       }
-
-      const { data, error } = await supabase.auth.getUser();
-      if (error || !data.user) {
+      window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(callback.next)}`);
+      try {
+        await verify(callback);
+      } catch {
         if (active) setFailed(true);
-        return;
       }
-      window.location.replace(callback.next);
     }
     void completeAuthentication();
     return () => { active = false; };
   }, []);
 
+  async function continueRecovery() {
+    if (!recovery || working) return;
+    setWorking(true);
+    window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(recovery.next)}`);
+    try {
+      await verify(recovery);
+    } catch {
+      setFailed(true);
+      setWorking(false);
+      setRecovery(null);
+    }
+  }
+
   return <section className="container max-w-xl py-20 text-center" aria-labelledby="auth-complete-title">
     <p className="eyebrow">Secure account verification</p>
-    <h1 id="auth-complete-title" className="mt-3 text-3xl font-extrabold text-navy">{failed ? "This link cannot be used" : "Confirming your secure link…"}</h1>
-    <p className="mt-4 leading-7 text-slate">{failed ? "The link may have expired or already been used. Request a fresh link and try again." : "Please wait while we verify your account and protect your session."}</p>
-    {failed ? <Link className="mt-7 inline-flex font-bold text-orange" href="/login">Return to login</Link> : null}
+    <h1 id="auth-complete-title" className="mt-3 text-3xl font-extrabold text-navy">{failed ? "This link cannot be used" : recovery ? "Continue password reset" : "Confirming your secure link…"}</h1>
+    <p className="mt-4 leading-7 text-slate">{failed ? "The link may have expired or already been used. Request a fresh password-reset email and use its newest link." : recovery ? "Tap the button below to verify this single-use link and choose your new password." : "Please wait while we verify your account and protect your session."}</p>
+    {recovery ? <Button type="button" className="mt-7 w-full sm:w-auto" disabled={working} onClick={continueRecovery}>{working ? "Verifying secure link…" : "Continue to reset password"}</Button> : null}
+    {failed ? <div className="mt-7 grid gap-3 sm:flex sm:justify-center"><Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange px-5 font-bold text-white" href="/forgot-password">Request a new link</Link><Link className="inline-flex min-h-11 items-center justify-center rounded-xl px-5 font-bold text-orange" href="/login">Return to login</Link></div> : null}
   </section>;
 }

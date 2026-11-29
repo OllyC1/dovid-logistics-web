@@ -57,4 +57,14 @@ describe("purpose-specific Supabase Auth email contract", () => {
     const markers = [...Object.values(authenticationTemplates), ...Object.values(securityNotifications)].map(([, marker]) => marker);
     expect(new Set(markers).size).toBe(markers.length);
   });
+
+  it("keeps password recovery tokens behind a deliberate browser confirmation", () => {
+    const recovery = template("recovery.html");
+    const completionPage = readFileSync("src/app/auth/complete/page.tsx", "utf8");
+    expect(recovery).toContain("{{ .TokenHash }}");
+    expect(recovery).toContain("type=recovery");
+    expect(recovery).not.toContain("{{ .ConfirmationURL }}");
+    expect(completionPage).toContain("Continue to reset password");
+    expect(completionPage).toContain('callback.type === "recovery"');
+  });
 });

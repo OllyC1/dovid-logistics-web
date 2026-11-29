@@ -16,6 +16,10 @@ export async function GET(request: NextRequest) {
   if (!code) {
     const completionUrl = finalUrl("/auth/complete", request);
     completionUrl.searchParams.set("next", next);
+    for (const parameter of ["token_hash", "type", "error", "error_code", "error_description"]) {
+      const value = request.nextUrl.searchParams.get(parameter);
+      if (value) completionUrl.searchParams.set(parameter, value);
+    }
     return NextResponse.redirect(completionUrl);
   }
   try {

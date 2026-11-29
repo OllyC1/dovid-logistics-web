@@ -107,11 +107,23 @@ export async function POST(request: Request) {
     if (userIds.length > 12) return response({ error: "Too many test identities" }, 400);
     let cleaned = 0;
     for (const userId of userIds) {
-      const { count: linkedFixtures, error: linkedFixtureError } = await admin.from("delivery_orders")
+      const { data: controlledIdentity, error: controlledIdentityError } = await admin.auth.admin.getUserById(userId);
+      if (controlledIdentityError || controlledIdentity.user?.app_metadata?.controlled_e2e !== true) {
+        return response({ error: "Only controlled test identities can be removed", cleaned }, 403);
+      }
+      const [{ count: customerFixtures, error: customerFixtureError }, { count: riderFixtures, error: riderFixtureError }] = await Promise.all([
+        admin.from("delivery_orders")
         .select("id", { count: "exact", head: true })
-        .or(`customer_id.eq.${userId},rider_id.eq.${userId}`)
-        .like("order_reference", "DOV-RIDER-%");
-      if (linkedFixtureError || linkedFixtures) return response({ error: "Clean controlled rider fixtures before identities", cleaned }, 409);
+        .eq("customer_id", userId)
+        .like("order_reference", "DOV-RIDER-%"),
+        admin.from("delivery_orders")
+          .select("id", { count: "exact", head: true })
+          .eq("rider_id", userId)
+          .like("order_reference", "DOV-RIDER-%"),
+      ]);
+      if (customerFixtureError || riderFixtureError || customerFixtures || riderFixtures) {
+        return response({ error: "Clean controlled rider fixtures before identities", cleaned }, 409);
+      }
       const { data: testVehicles, error: vehicleLookupError } = await admin.from("fleet_vehicles").select("id").eq("created_by", userId).like("code", "E2E-%");
       if (vehicleLookupError) return response({ error: "Controlled fleet fixture lookup failed", cleaned }, 500);
       for (const vehicle of testVehicles ?? []) {

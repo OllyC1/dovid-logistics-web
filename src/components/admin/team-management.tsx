@@ -62,7 +62,7 @@ export function TeamManagement({ currentUserId, currentRole, currentPermissions,
   }
 
   async function status(userId: string, nextStatus: "active" | "suspended" | "revoked", reason: string) {
-    const changed = await request(`/api/admin/team/members/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", status: nextStatus, reason }) }, { title: `Staff account ${nextStatus}`, message: "The change was saved and recorded in the access history." });
+    const changed = await request(`/api/admin/team/members/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "status", status: nextStatus, reason }) }, { title: `Staff account ${nextStatus}`, message: nextStatus === "revoked" ? "Staff access and delegated permissions were removed. The verified identity remains usable as a customer and can receive a fresh staff invitation later." : "The change was saved and recorded in the access history." });
     if (changed) setStatusAction(null);
   }
 

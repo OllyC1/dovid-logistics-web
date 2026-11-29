@@ -128,7 +128,7 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
     sender_phone: "08000000000",
     recipient_name: "Controlled Receiver",
     recipient_phone: "08000000001",
-    payer: "sender",
+    payer: "receiver",
     payment_method: "online",
     delivery_status: "awaiting_assignment",
     payment_status: "pending",
@@ -200,13 +200,17 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
   const paymentClearance = await admin.from("delivery_orders")
     .update({ payment_status: "paid" })
     .eq("id", orderId)
-    .eq("payment_status", "pending");
-  if (paymentClearance.error) throw paymentClearance.error;
+    .eq("payment_status", "pending")
+    .select("id")
+    .single();
+  if (paymentClearance.error || !paymentClearance.data) throw paymentClearance.error ?? new Error("Controlled payment state was not applied");
   const assignment = await admin.from("delivery_orders")
     .update({ rider_id: rider.id, delivery_status: "assigned" })
     .eq("id", orderId)
-    .eq("delivery_status", "awaiting_assignment");
-  if (assignment.error) throw assignment.error;
+    .eq("delivery_status", "awaiting_assignment")
+    .select("id,rider_id")
+    .single();
+  if (assignment.error || assignment.data?.rider_id !== rider.id) throw assignment.error ?? new Error("Controlled rider assignment was not applied");
   await insertFixture("delivery_status_events", {
     order_id: orderId,
     previous_status: "awaiting_assignment",
@@ -221,6 +225,8 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
     const vehicleId = randomUUID();
     const runId = randomUUID();
     const deliveryAssignmentId = randomUUID();
+    fixture.runId = runId;
+    fixture.vehicleId = vehicleId;
     await insertFixture("fleet_vehicles", {
       id: vehicleId,
       code: `E2E-RIDER-${suffix}`,
@@ -297,8 +303,6 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
       latitude: 7.3878,
       longitude: 3.8796,
     }]);
-    fixture.runId = runId;
-    fixture.vehicleId = vehicleId;
   }
   riderFixtures.push(fixture);
   return fixture;
@@ -315,8 +319,9 @@ async function cleanupRiderFixture(fixture: RiderFixture) {
   };
   for (const table of ["payment_refunds", "payment_disputes", "payment_reconciliations"]) await deleteBy(table, "payment_intent_id", fixture.paymentIntentId);
   for (const table of ["delivery_incidents", "redelivery_requests", "delivery_attempts", "delivery_waiting_sessions", "delivery_expense_reports", "parcel_custody_events", "delivery_proofs", "payment_transactions"]) await deleteBy(table, "order_id", fixture.orderId);
+  const { data: notifications } = await admin.from("notifications").select("id").eq("order_id", fixture.orderId);
+  for (const notification of notifications ?? []) await deleteBy("notification_delivery_attempts", "notification_id", notification.id);
   const notificationCleanup = await admin.from("notifications").delete().eq("order_id", fixture.orderId);
-  if (notificationCleanup.error?.code === "23503") return;
   if (notificationCleanup.error) throw notificationCleanup.error;
   if (fixture.runId) {
     await deleteBy("delivery_run_stops", "run_id", fixture.runId);
@@ -373,6 +378,7 @@ async function createAccount(role: TestRole, suffix: string) {
     email,
     password,
     email_confirm: true,
+    app_metadata: { controlled_e2e: true, e2e_role: role },
     user_metadata: { full_name: `Mobile ${role} check`, phone: "08000000000" },
   });
   if (created.error || !created.data.user) throw created.error ?? new Error(`Could not create ${role} test account`);

@@ -21,6 +21,7 @@ describe("staff invitation onboarding contract", () => {
   it("always keeps pending staff invitations on the final staff setup path", () => {
     expect(callback).toContain('staffStatus !== "active" && invitation ? "/staff/setup"');
     expect(callback).toContain("publicEnv.NEXT_PUBLIC_APP_URL");
+    expect(callback).toContain('["token_hash", "type", "error", "error_code", "error_description"]');
   });
 
   it("presents password, identity and approval as distinct steps", () => {

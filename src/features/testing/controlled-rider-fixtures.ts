@@ -64,20 +64,38 @@ async function requireControlledFixture(admin: AdminClient, orderId: string) {
 }
 
 async function cleanupKnownFixture(admin: AdminClient, fixture: ControlledRiderFixture) {
+  const [{ data: linkedAssignments }, { data: linkedRunAssignments }] = await Promise.all([
+    admin.from("delivery_assignments").select("delivery_run_id,vehicle_id").eq("order_id", fixture.orderId),
+    admin.from("run_assignments").select("run_id").eq("order_id", fixture.orderId),
+  ]);
+  const runIds = new Set([
+    fixture.runId,
+    ...(linkedAssignments ?? []).map((assignment) => assignment.delivery_run_id),
+    ...(linkedRunAssignments ?? []).map((assignment) => assignment.run_id),
+  ].filter((id): id is string => Boolean(id)));
+  const vehicleIds = new Set([
+    fixture.vehicleId,
+    ...(linkedAssignments ?? []).map((assignment) => assignment.vehicle_id),
+  ].filter((id): id is string => Boolean(id)));
   const { data: intents } = await admin.from("payment_intents").select("id").eq("order_id", fixture.orderId);
   for (const intent of intents ?? []) {
     for (const table of ["payment_refunds", "payment_disputes", "payment_reconciliations", "payment_checkout_sessions"]) {
       await remove(admin, table, "payment_intent_id", intent.id);
     }
   }
+  const { data: notifications } = await admin.from("notifications").select("id").eq("order_id", fixture.orderId);
+  for (const notification of notifications ?? []) {
+    await remove(admin, "notification_delivery_attempts", "notification_id", notification.id);
+  }
   for (const table of [
     "customer_surcharges", "redelivery_requests", "delivery_incidents", "delivery_attempts",
-    "delivery_waiting_sessions", "delivery_expense_reports", "parcel_custody_events",
-    "delivery_proofs", "payment_transactions", "notifications",
+    "delivery_waiting_sessions", "delivery_expense_reports", "delivery_expenses", "delivery_feedback",
+    "parcel_custody_events", "delivery_proofs", "payment_transactions", "guest_order_access_tokens",
+    "payer_change_requests", "receiver_payment_tokens", "notifications",
   ]) await remove(admin, table, "order_id", fixture.orderId);
-  if (fixture.runId) {
-    await remove(admin, "delivery_run_stops", "run_id", fixture.runId);
-    await remove(admin, "run_assignments", "run_id", fixture.runId);
+  for (const runId of runIds) {
+    await remove(admin, "delivery_run_stops", "run_id", runId);
+    await remove(admin, "run_assignments", "run_id", runId);
   }
   await remove(admin, "delivery_assignments", "order_id", fixture.orderId);
   await remove(admin, "payment_intents", "order_id", fixture.orderId);
@@ -85,8 +103,8 @@ async function cleanupKnownFixture(admin: AdminClient, fixture: ControlledRiderF
   await remove(admin, "delivery_packages", "order_id", fixture.orderId);
   await remove(admin, "audit_logs", "resource_id", fixture.orderId);
   await remove(admin, "delivery_orders", "id", fixture.orderId);
-  if (fixture.runId) await remove(admin, "delivery_runs", "id", fixture.runId);
-  if (fixture.vehicleId) await remove(admin, "fleet_vehicles", "id", fixture.vehicleId);
+  for (const runId of runIds) await remove(admin, "delivery_runs", "id", runId);
+  for (const vehicleId of vehicleIds) await remove(admin, "fleet_vehicles", "id", vehicleId);
   await remove(admin, "quote_cost_estimates", "quote_id", fixture.quoteId);
   await remove(admin, "guest_quote_access_tokens", "quote_id", fixture.quoteId);
   await remove(admin, "quotes", "id", fixture.quoteId);
@@ -140,7 +158,9 @@ export async function createControlledRiderFixture(
       idempotency_key: randomUUID(), pickup_address: "Bodija, Ibadan", pickup_latitude: 7.435,
       pickup_longitude: 3.91, delivery_address: "Dugbe, Ibadan", delivery_latitude: 7.3878,
       delivery_longitude: 3.8796, sender_name: "Controlled Sender", sender_phone: "08000000000",
-      recipient_name: "Controlled Receiver", recipient_phone: "08000000001", payer: "sender",
+      // Receiver-paid fixtures avoid exercising the real sender auto-dispatch
+      // trigger. The payment is still fully cleared before rider assignment.
+      recipient_name: "Controlled Receiver", recipient_phone: "08000000001", payer: "receiver",
       payment_method: "online", delivery_status: "awaiting_assignment", payment_status: "pending",
       distance_meters: 4_000, quoted_amount_minor: 10_000, currency: "NGN",
     });
@@ -180,12 +200,14 @@ export async function createControlledRiderFixture(
       currency: "NGN", status: "paid", immutable_payload: { domain: "test", fixture: true },
     });
     const payment = await admin.from("delivery_orders").update({ payment_status: "paid" })
-      .eq("id", orderId).eq("payment_status", "pending");
-    if (payment.error) throw payment.error;
+      .eq("id", orderId).eq("payment_status", "pending").select("id").single();
+    if (payment.error || !payment.data) throw payment.error ?? new Error("Controlled payment state was not applied");
     const assignment = await admin.from("delivery_orders")
       .update({ rider_id: identities.riderId, delivery_status: "assigned" })
-      .eq("id", orderId).eq("delivery_status", "awaiting_assignment");
-    if (assignment.error) throw assignment.error;
+      .eq("id", orderId).eq("delivery_status", "awaiting_assignment").select("id,rider_id").single();
+    if (assignment.error || assignment.data?.rider_id !== identities.riderId) {
+      throw assignment.error ?? new Error("Controlled rider assignment was not applied");
+    }
     await insert(admin, "delivery_status_events", {
       order_id: orderId, previous_status: "awaiting_assignment", new_status: "assigned",
       actor_id: identities.administratorId, actor_type: "admin",
@@ -196,6 +218,8 @@ export async function createControlledRiderFixture(
       const vehicleId = randomUUID();
       const runId = randomUUID();
       const deliveryAssignmentId = randomUUID();
+      fixture.runId = runId;
+      fixture.vehicleId = vehicleId;
       await insert(admin, "fleet_vehicles", {
         id: vehicleId, code: `E2E-RIDER-${suffix}`, operational_status: "assigned",
         assigned_rider_id: identities.riderId, max_active_assignments: 2, safety_status: "cleared",
@@ -229,8 +253,6 @@ export async function createControlledRiderFixture(
         run_id: runId, order_id: orderId, stop_type: "dropoff", sequence: 2, status: "pending",
         address: "Dugbe, Ibadan", latitude: 7.3878, longitude: 3.8796,
       }]);
-      fixture.runId = runId;
-      fixture.vehicleId = vehicleId;
     }
     return fixture;
   } catch (error) {
