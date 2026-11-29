@@ -28,7 +28,14 @@ for (const path of publicPages) {
     const runtimeErrors: string[] = [];
     const failedResources: string[] = [];
     page.on("pageerror", (error) => runtimeErrors.push(error.message));
-    page.on("requestfailed", (request) => failedResources.push(`${request.method()} ${new URL(request.url()).pathname}: ${request.failure()?.errorText ?? "failed"}`));
+    page.on("requestfailed", (request) => {
+      const errorText = request.failure()?.errorText ?? "failed";
+      // Next.js redirects and client navigations deliberately cancel the old
+      // document or chunk. Chromium reports that cancellation as ERR_ABORTED;
+      // it is not a failed resource on the page that ultimately rendered.
+      if (errorText === "net::ERR_ABORTED") return;
+      failedResources.push(`${request.method()} ${new URL(request.url()).pathname}: ${errorText}`);
+    });
 
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.ok(), `${path} should return a successful document response`).toBe(true);
