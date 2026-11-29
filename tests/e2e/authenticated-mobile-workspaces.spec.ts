@@ -505,10 +505,11 @@ async function authenticateSuperAdmin(page: Page) {
     const status = (await page.getByRole("status").textContent().catch(() => null))?.trim() ?? "No MFA status was rendered";
     throw new Error(`Controlled Super Admin MFA enrollment did not provide a setup secret: ${status}`);
   }
-  if (Date.now() % 30_000 > 27_000) await page.waitForTimeout(3_500);
+  const totpPhase = Date.now() % 30_000;
+  if (totpPhase > 22_000) await page.waitForTimeout(30_500 - totpPhase);
   await page.getByLabel("Six-digit authenticator code").fill(totp(superAdminMfaSecret));
   await page.getByRole("button", { name: "Verify and continue" }).click();
-  await expect(page).toHaveURL(/\/admin(?:\?|$)/);
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 30_000 }).toBe("/admin");
   await expect(page.getByRole("heading", { level: 1, name: "Super Admin Dashboard" })).toBeVisible();
 }
 
@@ -706,9 +707,11 @@ test("customer keeps a customer-only mobile workspace", async ({ page }) => {
 
   await page.goto("/account/settings");
   await page.getByLabel("Current password").fill(account.password);
-  await page.getByLabel("New password").fill(`Updated-${randomBytes(18).toString("base64url")}!Aa1`);
+  const updatedPassword = `Updated-${randomBytes(18).toString("base64url")}!Aa1`;
+  await page.getByLabel("New password").fill(updatedPassword);
   await page.getByRole("button", { name: "Update password" }).click();
   await expect(page.getByRole("status")).toContainText("Password updated securely");
+  account.password = updatedPassword;
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
 
   await page.getByLabel("Open My Dovid menu").click();
@@ -720,6 +723,32 @@ test("customer keeps a customer-only mobile workspace", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "You’re signed out. See you again soon." })).toBeVisible();
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
+});
+
+test("customer can open a real paid delivery without staff controls on mobile", async ({ page }) => {
+  test.skip(!canRunLiveRoleChecks, "The customer order detail requires controlled test provisioning");
+  test.setTimeout(240_000);
+  const fixture = await createRiderFixture();
+  const customer = accounts.find((item) => item.role === "customer")!;
+  const reference = `DOV-RIDER-${fixture.orderId.slice(0, 8).toUpperCase()}`;
+
+  await login(page, customer, /\/account(?:\?|$)/);
+  await page.goto("/account/orders");
+  const orderLink = page.getByRole("link", { name: new RegExp(reference) });
+  await expect(orderLink).toBeVisible();
+  await orderLink.click();
+
+  await expect(page).toHaveURL(new RegExp(`/account/orders/${fixture.orderId}$`));
+  await expect(page.getByRole("heading", { level: 1, name: reference })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Journey" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest update" })).toBeVisible();
+  await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Delivery updates" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pay now" })).toHaveCount(0);
+  await expect(page.getByText("Receiver payment link", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Start pickup|Confirm pickup|Complete delivery/ })).toHaveCount(0);
+  await expectCurrentMobilePage(page, "customer paid-delivery detail");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
 test("administrator reaches the admin workspace without MFA and every authorized page fits mobile", async ({ page }) => {
@@ -849,7 +878,7 @@ test("administrator reaches the admin workspace without MFA and every authorized
     const { data: originalSettings, error: originalSettingsError } = await admin
       .from("service_area_operational_settings")
       .select("*")
-      .limit(1)
+      .eq("service_area_id", "10000000-0000-4000-8000-000000000001")
       .single();
     if (originalSettingsError) throw originalSettingsError;
     const controlledValues = {
