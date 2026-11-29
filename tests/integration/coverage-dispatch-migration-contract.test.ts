@@ -17,6 +17,13 @@ describe("Ibadan coverage and dispatch migration", () => {
     expect(citywide).toContain("100");
     expect(readFileSync("supabase/migrations/20261120221500_enforce_outskirts_manual_approval.sql", "utf8")).toContain("dispatch_approval_required=true");
   });
+  it("records the founder's later decision to make every reviewed Ibadan zone standard eligible", () => {
+    const citywideStandard = readFileSync("supabase/migrations/20261129224413_enable_standard_booking_across_reviewed_ibadan_zones.sql", "utf8");
+    expect(citywideStandard).toContain("code in ('A','B','C','D','E','F','IBD')");
+    expect(citywideStandard).toContain("booking_eligibility='standard'");
+    expect(citywideStandard).toContain("dispatch_approval_required=false");
+    expect(citywideStandard).toContain("'geometryChanged',false");
+  });
   it("creates resumable request references and alerts dispatch managers", () => {
     const requests = readFileSync("supabase/migrations/20261120224500_resumable_availability_requests.sql", "utf8");
     expect(requests).toContain("reference_code");

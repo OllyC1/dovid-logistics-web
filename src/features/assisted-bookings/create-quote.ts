@@ -4,6 +4,7 @@ import { createQuoteFromContext, loadActivePricingContext, loadComparableCompeti
 import { evaluateBookingEligibility, isWithinServiceHours } from "@/features/service-areas/eligibility";
 import { isPointInGeoJson } from "@/features/service-areas/contains";
 import type { ZoneGeoJson } from "@/features/service-areas/geometry";
+import { prioritizeServiceZones } from "@/features/service-areas/prioritization";
 import { getRouteDistance } from "@/lib/maps/routes";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { AssistedBookingDraftInput } from "@/features/assisted-bookings/schema";
@@ -15,6 +16,7 @@ type ActiveZone = {
   boundary_geojson: ZoneGeoJson;
   booking_eligibility: "standard" | "manual_approval" | "unavailable";
   dispatch_approval_required: boolean;
+  is_citywide: boolean;
 };
 
 function durationSeconds(value: string) {
@@ -26,12 +28,12 @@ export async function createAssistedQuote(draftId: string, input: AssistedBookin
   const now = new Date();
   const nowIso = now.toISOString();
   const { data: zoneRows, error: zoneError } = await admin.from("service_zones")
-    .select("id,service_area_id,code,boundary_geojson,booking_eligibility,dispatch_approval_required")
+    .select("id,service_area_id,code,boundary_geojson,booking_eligibility,dispatch_approval_required,is_citywide")
     .eq("active", true).eq("operational_status", "active").neq("booking_eligibility", "unavailable")
     .order("priority", { ascending: true })
     .lte("effective_from", nowIso).or(`effective_until.is.null,effective_until.gt.${nowIso}`);
   if (zoneError) throw zoneError;
-  const zones = (zoneRows ?? []).filter((zone) => zone.boundary_geojson) as ActiveZone[];
+  const zones = prioritizeServiceZones((zoneRows ?? []).filter((zone) => zone.boundary_geojson) as ActiveZone[]);
   const pickupZone = zones.find((zone) => isPointInGeoJson(input.pickupCoordinates, zone.boundary_geojson));
   const deliveryZone = zones.find((zone) => isPointInGeoJson(input.deliveryCoordinates, zone.boundary_geojson));
   const stopZones = input.additionalStops.map((stop) => zones.find((zone) => isPointInGeoJson(stop.coordinates, zone.boundary_geojson)));

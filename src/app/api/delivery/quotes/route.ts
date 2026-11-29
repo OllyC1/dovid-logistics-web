@@ -8,6 +8,7 @@ import { createQuoteFromContext, loadActivePricingContext, loadComparableCompeti
 import { evaluateBookingEligibility, isWithinServiceHours } from "@/features/service-areas/eligibility";
 import { isPointInGeoJson } from "@/features/service-areas/contains";
 import type { ZoneGeoJson } from "@/features/service-areas/geometry";
+import { prioritizeServiceZones } from "@/features/service-areas/prioritization";
 import { publicBookingsEnabled } from "@/lib/launch-controls";
 import { getRouteDistance } from "@/lib/maps/routes";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -67,8 +68,7 @@ export async function POST(request: NextRequest) {
       .order("priority", { ascending: true })
       .lte("effective_from", nowIso).or(`effective_until.is.null,effective_until.gt.${nowIso}`);
     if (zoneError) throw zoneError;
-    const zones = ((zoneRows ?? []).filter((zone) => zone.boundary_geojson) as ActiveZone[])
-      .sort((left, right) => Number(left.is_citywide) - Number(right.is_citywide));
+    const zones = prioritizeServiceZones((zoneRows ?? []).filter((zone) => zone.boundary_geojson) as ActiveZone[]);
     const pickupZone = zones.find((zone) => isPointInGeoJson(parsed.data.pickupCoordinates, zone.boundary_geojson));
     const deliveryZone = zones.find((zone) => isPointInGeoJson(parsed.data.deliveryCoordinates, zone.boundary_geojson));
     const stopZones = parsed.data.additionalStops.map((stop) => zones.find((zone) => isPointInGeoJson(stop.coordinates, zone.boundary_geojson)));
