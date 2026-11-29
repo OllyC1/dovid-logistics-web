@@ -34,6 +34,7 @@ export default function AuthCompletePage() {
         return;
       }
       if (callback.method === "otp" && callback.type === "recovery") {
+        window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(callback.next)}`);
         if (active) setRecovery(callback);
         return;
       }
@@ -48,24 +49,16 @@ export default function AuthCompletePage() {
     return () => { active = false; };
   }, []);
 
-  async function continueRecovery() {
-    if (!recovery || working) return;
-    setWorking(true);
-    window.history.replaceState(null, "", `/auth/complete?next=${encodeURIComponent(recovery.next)}`);
-    try {
-      await verify(recovery);
-    } catch {
-      setFailed(true);
-      setWorking(false);
-      setRecovery(null);
-    }
-  }
-
   return <section className="container max-w-xl py-20 text-center" aria-labelledby="auth-complete-title">
     <p className="eyebrow">Secure account verification</p>
     <h1 id="auth-complete-title" className="mt-3 text-3xl font-extrabold text-navy">{failed ? "This link cannot be used" : recovery ? "Continue password reset" : "Confirming your secure link…"}</h1>
     <p className="mt-4 leading-7 text-slate">{failed ? "The link may have expired or already been used. Request a fresh password-reset email and use its newest link." : recovery ? "Tap the button below to verify this single-use link and choose your new password." : "Please wait while we verify your account and protect your session."}</p>
-    {recovery ? <Button type="button" className="mt-7 w-full sm:w-auto" disabled={working} onClick={continueRecovery}>{working ? "Verifying secure link…" : "Continue to reset password"}</Button> : null}
+    {recovery ? <form action="/auth/confirm" method="post" className="mt-7" onSubmit={() => setWorking(true)}>
+      <input type="hidden" name="token_hash" value={recovery.tokenHash} />
+      <input type="hidden" name="type" value="recovery" />
+      <input type="hidden" name="next" value="/reset-password" />
+      <Button type="submit" className="w-full sm:w-auto" disabled={working}>{working ? "Verifying secure link…" : "Continue to reset password"}</Button>
+    </form> : null}
     {failed ? <div className="mt-7 grid gap-3 sm:flex sm:justify-center"><Link className="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange px-5 font-bold text-white" href="/forgot-password">Request a new link</Link><Link className="inline-flex min-h-11 items-center justify-center rounded-xl px-5 font-bold text-orange" href="/login">Return to login</Link></div> : null}
   </section>;
 }

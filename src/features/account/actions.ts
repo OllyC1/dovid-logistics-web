@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isStrongNewPassword, NEW_PASSWORD_HINT, NEW_PASSWORD_MAX_LENGTH, NEW_PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { RECOVERY_GRANT_COOKIE, verifyRecoveryGrant } from "@/lib/auth/recovery-grant";
 
 export type AccountState = { error?: string; success?: string };
 
@@ -168,11 +171,16 @@ export async function updateRecoveryPasswordAction(_: AccountState, formData: Fo
 
   try {
     const { supabase, user } = await authenticatedCustomer();
-    if (!user) return { error: "Open the secure recovery link in your email, then try again." };
+    const [{ data: { session } }, cookieStore] = await Promise.all([supabase.auth.getSession(), cookies()]);
+    if (!user || !session || !verifyRecoveryGrant(cookieStore.get(RECOVERY_GRANT_COOKIE)?.value, user.id, session.access_token)) {
+      return { error: "This secure recovery session has expired. Request a fresh email and use its newest link." };
+    }
     const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
     if (error) throw error;
-    return { success: "Password updated securely. You can continue to your Dovid account." };
+    cookieStore.delete(RECOVERY_GRANT_COOKIE);
+    await supabase.auth.signOut({ scope: "local" });
   } catch {
     return { error: "This recovery session could not update the password. Request a fresh recovery email and try again." };
   }
+  redirect("/login?passwordReset=1");
 }

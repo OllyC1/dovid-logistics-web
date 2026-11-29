@@ -51,7 +51,7 @@ export function TeamManagement({ currentUserId, currentRole, currentPermissions,
     const form = new FormData(formElement);
     const email = String(form.get("email") ?? "").trim();
     const permissions = selectedRole === "admin" ? form.getAll("permissions").map(String) : [];
-    const sent = await request("/api/admin/team/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role: selectedRole, permissions }) }, { title: `${title(selectedRole)} invitation prepared`, message: `The correct secure setup email for ${email} has been sent or queued. It expires in 24 hours. Access stays inactive until the invitation is accepted and a Super Admin completes the approval.` });
+    const sent = await request("/api/admin/team/invitations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role: selectedRole, permissions }) }, { title: `${title(selectedRole)} invitation prepared`, message: `The secure setup email for ${email} has been sent or queued and expires in 24 hours. If this email already has a Dovid account, that same verified identity and password are reused. Access stays inactive until the invitation is accepted and a Super Admin completes approval.` });
     if (sent) formElement.reset();
   }
 

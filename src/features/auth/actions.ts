@@ -55,7 +55,7 @@ export async function registerAction(_: AuthState, formData: FormData): Promise<
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.signUp({ email: parsed.data.email, password: parsed.data.password, options: { emailRedirectTo: `${publicEnv.NEXT_PUBLIC_APP_URL}/auth/callback`, data: { full_name: parsed.data.fullName, phone: parsed.data.phone } } });
     if (error) return { error: "We could not create the account. Please try again." };
-    return { success: "Check your inbox to verify your account. If it is not there, check your Spam or Junk folder." };
+    return { success: "Check your inbox to verify a new account. If you have used this email before, your existing account is still yours—log in with its password or reset it instead. Check Spam or Junk too." };
   } catch { return { error: "Authentication is not configured yet." }; }
 }
 

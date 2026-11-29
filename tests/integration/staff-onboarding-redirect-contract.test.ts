@@ -13,7 +13,7 @@ describe("staff invitation onboarding contract", () => {
     expect(wizard).toContain("You will not be asked for a current password.");
     expect(passwordRoute).toContain("updateUserById");
     expect(passwordRoute).toContain("(membership && membership.status !== \"pending\")");
-    expect(resetPage).toContain('redirect("/staff/setup")');
+    expect(resetPage).toContain("verifyRecoveryGrant");
     expect(resetPage).toContain("RecoveryPasswordForm");
     expect(resetPage).not.toContain("<PasswordForm");
   });
@@ -28,5 +28,6 @@ describe("staff invitation onboarding contract", () => {
     expect(wizard).toContain('"Password"');
     expect(wizard).toContain('"Your details"');
     expect(wizard).toContain('"Approval"');
+    expect(wizard).toContain('passwordRequired ? "Password" : "Signed in"');
   });
 });

@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
 
   const redirectTo = `${publicEnv.NEXT_PUBLIC_APP_URL}/auth/callback?next=/staff/setup`;
   let authUser = await findAuthUserByEmail(auth.admin, parsed.data.email);
+  const existingIdentity = Boolean(authUser);
   let createdForInvitation = false;
   let deliveryError: Error | null = null;
   let applicationEmailRequired = false;
@@ -73,6 +74,13 @@ export async function POST(request: NextRequest) {
     if (cleanup === "failed" || cleanup === "referenced") return NextResponse.json({ error: "The staff invitation was not registered and its new identity requires administrator review. No staff role was granted." }, { status: 500 });
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
+  const existingIdentityUpdate = await auth.admin.from("staff_invitations")
+    .update({ existing_identity: existingIdentity })
+    .eq("id", invitationId);
+  if (existingIdentityUpdate.error) {
+    await auth.admin.from("staff_invitations").update({ status: "revoked", revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", invitationId);
+    return NextResponse.json({ error: "The invitation could not safely record the account-reuse workflow. No staff access was granted." }, { status: 500 });
+  }
   if (applicationEmailRequired) {
     const { error: queueError } = await queueExistingUserStaffInvitation(auth.admin, {
       invitationId,
@@ -87,5 +95,5 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The staff invitation was saved, but its purpose-specific email could not be queued. Use Resend from the pending invitation." }, { status: 502 });
     }
   }
-  return NextResponse.json({ invitationId, status: applicationEmailRequired ? "queued" : "sent", expiresAt }, { status: 201 });
+  return NextResponse.json({ invitationId, status: applicationEmailRequired ? "queued" : "sent", expiresAt, reusedExistingIdentity: existingIdentity }, { status: 201 });
 }

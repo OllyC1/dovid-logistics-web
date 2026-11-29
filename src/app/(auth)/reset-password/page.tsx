@@ -1,20 +1,21 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { RecoveryPasswordForm } from "@/components/account/account-forms";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { RECOVERY_GRANT_COOKIE, verifyRecoveryGrant } from "@/lib/auth/recovery-grant";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResetPasswordPage() {
   const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user?.id) {
-    const admin = createSupabaseAdminClient();
-    const [{ data: membership }, { data: invitation }] = await Promise.all([
-      admin.from("staff_memberships").select("status").eq("user_id", user.id).maybeSingle(),
-      admin.from("staff_invitations").select("id").eq("auth_user_id", user.id).in("status", ["pending", "sent", "accepted"]).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle(),
-    ]);
-    if (membership?.status !== "active" && invitation) redirect("/staff/setup");
+  const [{ data: { user } }, { data: { session } }, cookieStore] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.auth.getSession(),
+    cookies(),
+  ]);
+  const recoveryGrant = cookieStore.get(RECOVERY_GRANT_COOKIE)?.value;
+  if (!user || !session || !verifyRecoveryGrant(recoveryGrant, user.id, session.access_token)) {
+    redirect("/forgot-password?reason=session-expired");
   }
 
   return <>

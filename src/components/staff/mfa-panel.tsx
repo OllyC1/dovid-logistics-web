@@ -107,8 +107,8 @@ export function StaffInvitationAcceptance({ intendedRole }: { intendedRole: "adm
   return <form onSubmit={accept} className="grid gap-4"><div className="grid gap-4 sm:grid-cols-2"><Field label="First name" name="firstName" autoComplete="given-name" required /><Field label="Last name" name="lastName" autoComplete="family-name" required /><Field label="Preferred name (optional)" name="preferredName" autoComplete="nickname" /><Field label={`Mobile phone${intendedRole === "rider" ? "" : " (optional)"}`} name="phone" type="tel" autoComplete="tel" required={intendedRole === "rider"} /></div><p className="rounded-2xl bg-cloud p-4 text-sm leading-6 text-slate">These details identify you inside dispatch and the staff workspace. Riders must provide a reachable mobile number before approval.</p><Button type="submit" disabled={pending}>{pending ? "Confirming invitation…" : "Save details and confirm invitation"}</Button>{message ? <p role="status" className={`rounded-2xl p-4 text-sm font-semibold ${message.startsWith("Invitation confirmed") ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800"}`}>{message}</p> : null}</form>;
 }
 
-export function StaffOnboardingWizard({ intendedRole, mfaRequired }: { intendedRole: "admin" | "rider"; mfaRequired: boolean }) {
-  const [step, setStep] = useState(0);
+export function StaffOnboardingWizard({ intendedRole, mfaRequired, passwordRequired = true }: { intendedRole: "admin" | "rider"; mfaRequired: boolean; passwordRequired?: boolean }) {
+  const [step, setStep] = useState(passwordRequired ? 0 : 1);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [message, setMessage] = useState("");
@@ -134,7 +134,7 @@ export function StaffOnboardingWizard({ intendedRole, mfaRequired }: { intendedR
 
   return <div className="mt-8">
     <ol className="mb-5 flex items-center gap-2" aria-label="Staff onboarding progress">
-      {["Password", mfaRequired ? "Authenticator" : "Your details", "Approval"].map((label, index) => <li key={label} className={`flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-center text-xs font-bold sm:text-sm ${index === step ? "bg-orange text-white" : index < step ? "bg-emerald-100 text-emerald-900" : "bg-cloud text-slate"}`} aria-current={index === step ? "step" : undefined}>{index + 1}. {label}</li>)}
+      {[(passwordRequired ? "Password" : "Signed in"), mfaRequired ? "Authenticator" : "Your details", "Approval"].map((label, index) => <li key={label} className={`flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-center text-xs font-bold sm:text-sm ${index === step ? "bg-orange text-white" : index < step ? "bg-emerald-100 text-emerald-900" : "bg-cloud text-slate"}`} aria-current={index === step ? "step" : undefined}>{index + 1}. {label}</li>)}
     </ol>
     {step > 0 && message === "Password updated securely." ? <p role="status" className="mb-4 rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-900">{message}</p> : null}
     {step === 0 ? <section className="rounded-3xl bg-white p-6 shadow-sm">
