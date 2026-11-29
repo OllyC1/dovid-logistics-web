@@ -83,15 +83,36 @@ async function cleanupKnownFixture(admin: AdminClient, fixture: ControlledRiderF
       await remove(admin, table, "payment_intent_id", intent.id);
     }
   }
-  const { data: notifications } = await admin.from("notifications").select("id").eq("order_id", fixture.orderId);
+  const { data: notifications } = await admin.from("notifications").select("id,metadata").eq("order_id", fixture.orderId);
   for (const notification of notifications ?? []) {
-    await remove(admin, "notification_delivery_attempts", "notification_id", notification.id);
+    const { count, error } = await admin.from("notification_delivery_attempts")
+      .select("id", { count: "exact", head: true })
+      .eq("notification_id", notification.id);
+    if (error) throw error;
+    if ((count ?? 0) > 0) {
+      const retained = await admin.from("notifications").update({
+        customer_id: null,
+        order_id: null,
+        recipient_email: null,
+        title: "Controlled acceptance audit",
+        subject: "Controlled acceptance audit",
+        body: "Controlled test notification retained for immutable provider-delivery audit.",
+        metadata: {
+          ...((notification.metadata as Record<string, unknown> | null) ?? {}),
+          controlledE2E: true,
+          cleanupRedacted: true,
+        },
+      }).eq("id", notification.id).eq("order_id", fixture.orderId);
+      if (retained.error) throw retained.error;
+    } else {
+      await remove(admin, "notifications", "id", notification.id);
+    }
   }
   for (const table of [
     "customer_surcharges", "redelivery_requests", "delivery_incidents", "delivery_attempts",
     "delivery_waiting_sessions", "delivery_expense_reports", "delivery_expenses", "delivery_feedback",
     "parcel_custody_events", "delivery_proofs", "payment_transactions", "guest_order_access_tokens",
-    "payer_change_requests", "receiver_payment_tokens", "notifications",
+    "payer_change_requests", "receiver_payment_tokens",
   ]) await remove(admin, table, "order_id", fixture.orderId);
   for (const runId of runIds) {
     await remove(admin, "delivery_run_stops", "run_id", runId);
