@@ -317,8 +317,15 @@ async function cleanupRiderFixture(fixture: RiderFixture) {
     const result = await admin.from(table).delete().eq(column, value);
     if (result.error) throw result.error;
   };
-  for (const table of ["payment_refunds", "payment_disputes", "payment_reconciliations"]) await deleteBy(table, "payment_intent_id", fixture.paymentIntentId);
-  for (const table of ["delivery_incidents", "redelivery_requests", "delivery_attempts", "delivery_waiting_sessions", "delivery_expense_reports", "parcel_custody_events", "delivery_proofs", "payment_transactions"]) await deleteBy(table, "order_id", fixture.orderId);
+  const { data: paymentIntents, error: paymentIntentLookupError } = await admin.from("payment_intents").select("id").eq("order_id", fixture.orderId);
+  if (paymentIntentLookupError) throw paymentIntentLookupError;
+  for (const paymentIntent of paymentIntents ?? []) {
+    for (const table of ["payment_refunds", "payment_disputes", "payment_reconciliations", "payment_checkout_sessions"]) await deleteBy(table, "payment_intent_id", paymentIntent.id);
+  }
+  await deleteBy("payment_transactions", "order_id", fixture.orderId);
+  await deleteBy("payment_intents", "order_id", fixture.orderId);
+  await deleteBy("customer_surcharges", "order_id", fixture.orderId);
+  for (const table of ["delivery_incidents", "redelivery_requests", "delivery_attempts", "delivery_waiting_sessions", "delivery_expense_reports", "parcel_custody_events", "delivery_proofs"]) await deleteBy(table, "order_id", fixture.orderId);
   const { data: notifications } = await admin.from("notifications").select("id").eq("order_id", fixture.orderId);
   for (const notification of notifications ?? []) await deleteBy("notification_delivery_attempts", "notification_id", notification.id);
   const notificationCleanup = await admin.from("notifications").delete().eq("order_id", fixture.orderId);
@@ -328,8 +335,6 @@ async function cleanupRiderFixture(fixture: RiderFixture) {
     await deleteBy("run_assignments", "run_id", fixture.runId);
   }
   await deleteBy("delivery_assignments", "order_id", fixture.orderId);
-  await deleteBy("payment_checkout_sessions", "payment_intent_id", fixture.paymentIntentId);
-  await deleteBy("payment_intents", "id", fixture.paymentIntentId);
   await deleteBy("delivery_status_events", "order_id", fixture.orderId);
   await deleteBy("delivery_packages", "order_id", fixture.orderId);
   await deleteBy("audit_logs", "resource_id", fixture.orderId);
@@ -339,6 +344,36 @@ async function cleanupRiderFixture(fixture: RiderFixture) {
   await deleteBy("quotes", "id", fixture.quoteId);
   await deleteBy("pricing_rules", "id", fixture.pricingRuleId);
   if (fixture.serviceAreaId) await deleteBy("service_areas", "id", fixture.serviceAreaId);
+}
+
+async function settleControlledSupplementalCharge(orderId: string) {
+  const { data: surcharge, error: surchargeError } = await admin.from("customer_surcharges")
+    .select("id,approved_amount_kobo,status")
+    .eq("order_id", orderId)
+    .eq("status", "customer_approved")
+    .single();
+  if (surchargeError || !surcharge?.approved_amount_kobo) throw surchargeError ?? new Error("Approved controlled surcharge was not found");
+  const paymentIntentId = randomUUID();
+  const providerReference = `controlled-supplemental-${paymentIntentId}`;
+  await insertFixture("payment_intents", {
+    id: paymentIntentId,
+    order_id: orderId,
+    surcharge_id: surcharge.id,
+    provider: "paystack",
+    provider_reference: providerReference,
+    amount_minor: surcharge.approved_amount_kobo,
+    currency: "NGN",
+    status: "processing",
+    idempotency_key: randomUUID(),
+  });
+  const { error: settlementError } = await admin.rpc("record_verified_payment", {
+    payment_intent_id: paymentIntentId,
+    provider_transaction_id: `controlled-supplemental-transaction-${paymentIntentId}`,
+    event_payload: { event: "charge.success", domain: "test", fixture: true, data: { amount: surcharge.approved_amount_kobo, currency: "NGN" } },
+  });
+  if (settlementError) throw settlementError;
+  const { data: paidSurcharge, error: paidSurchargeError } = await admin.from("customer_surcharges").select("status").eq("id", surcharge.id).single();
+  if (paidSurchargeError || paidSurcharge.status !== "paid") throw paidSurchargeError ?? new Error("Controlled supplemental payment did not settle");
 }
 
 async function readRiderFixtureStatus(fixture: RiderFixture): Promise<RiderFixtureStatus> {
@@ -1359,9 +1394,11 @@ test("rider completes a paid pickup and handover with proof on mobile", async ({
   test.setTimeout(240_000);
   const fixture = await createRiderFixture();
   const rider = accounts.find((item) => item.role === "rider")!;
+  const administrator = accounts.find((item) => item.role === "admin")!;
+  const customer = accounts.find((item) => item.role === "customer")!;
   await login(page, rider, /\/rider(?:\?|$)/);
   await page.goto(`/rider/orders/${fixture.orderId}`);
-  await expect(page.getByText(/Release the parcel only when payment status is paid/)).toBeVisible();
+  await expect(page.getByText(/All required payments are verified/)).toBeVisible();
   await expectCurrentMobilePage(page, "rider paid-delivery operations");
 
   const costSection = page.locator("details").filter({ hasText: "Request an additional cost" });
@@ -1372,6 +1409,37 @@ test("rider completes a paid pickup and handover with proof on mobile", async ({
   await costSection.getByRole("button", { name: "Send cost for review" }).click();
   await expect(page.getByRole("status")).toContainText("did not mark the delivery as failed");
   await page.getByRole("button", { name: "Dismiss message" }).click();
+
+  if (canUseAdminClient) {
+    await page.getByLabel("Open Rider workspace menu").click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await login(page, administrator, /\/admin(?:\?|$)/);
+    await page.goto("/admin/run-operations");
+    const expense = page.locator("article").filter({ hasText: "Controlled toll-road acceptance expense" }).first();
+    await expense.getByRole("button", { name: "Propose customer charge" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Operational reason").fill("Controlled mobile customer authorization check");
+    await dialog.getByRole("button", { name: "Propose charge" }).click();
+    await expect(page.getByRole("status")).toContainText("separate customer charge proposed for authorization");
+    await page.getByLabel("Open Dovid admin menu").click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await login(page, customer, /\/account(?:\?|$)/);
+    await page.goto(`/account/orders/${fixture.orderId}`);
+    await expect(page.getByRole("heading", { name: "Additional charges" })).toBeVisible();
+    await expect(page.getByText("Controlled toll-road acceptance expense")).toBeVisible();
+    await page.getByRole("button", { name: "Approve charge" }).click();
+    await expect(page.getByRole("status")).toContainText("Charge approved");
+    await expect(page.getByRole("button", { name: "Pay approved charge" })).toBeVisible();
+    await expectCurrentMobilePage(page, "customer supplemental-charge approval");
+    await page.getByLabel("Open My Dovid menu").click();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+    await login(page, rider, /\/rider(?:\?|$)/);
+    await page.goto(`/rider/orders/${fixture.orderId}`);
+    await expect(page.getByText(/Do not hand over the parcel yet/)).toBeVisible();
+  }
 
   for (const [button, next] of [
     ["Start pickup journey", "Confirm pickup"],
@@ -1389,11 +1457,21 @@ test("rider completes a paid pickup and handover with proof on mobile", async ({
   await page.getByRole("button", { name: "Dismiss message" }).click();
   await expect(page.getByRole("heading", { name: "Confirm the recipient before handover" })).toBeVisible();
   await expectCurrentMobilePage(page, "rider handover confirmation");
+  if (canUseAdminClient) {
+    await expect(page.getByRole("button", { name: "Record recipient confirmation" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Complete delivery" })).toHaveCount(0);
+    await settleControlledSupplementalCharge(fixture.orderId);
+    await page.reload();
+    await expect(page.getByText(/All required payments are verified/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Record recipient confirmation" })).toBeVisible();
+    await expectCurrentMobilePage(page, "rider supplemental payment cleared");
+  }
   await page.getByLabel("Handover notes (optional)").fill("Recipient checked the controlled parcel");
   await page.getByLabel(/I checked the recipient's identity/).check();
   await page.getByRole("button", { name: "Record recipient confirmation" }).click();
   await expect(page.getByRole("heading", { name: "Recipient confirmation recorded" })).toBeVisible();
   await expectCurrentMobilePage(page, "recorded recipient confirmation");
+  await expect(page.getByRole("button", { name: "Complete delivery" })).toBeVisible();
   await page.getByRole("button", { name: "Complete delivery" }).click();
   await expect.poll(async () => {
     return (await readRiderFixtureStatus(fixture)).deliveryStatus;
@@ -1446,6 +1524,16 @@ test("rider reports a missed delivery and completes an authorized return on mobi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
 
   await page.getByLabel("Open Dovid admin menu").click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  const customer = accounts.find((item) => item.role === "customer")!;
+  await login(page, customer, /\/account(?:\?|$)/);
+  await page.goto(`/account/orders/${fixture.orderId}`);
+  await expect(page.getByRole("heading", { name: "Delivery attempts" })).toBeVisible();
+  await expect(page.getByText("Resolution: Return to sender")).toBeVisible();
+  await expectCurrentMobilePage(page, "customer failed-delivery resolution");
+
+  await page.getByLabel("Open My Dovid menu").click();
   await page.getByRole("button", { name: "Log out" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/");
   await login(page, rider, /\/rider(?:\?|$)/);

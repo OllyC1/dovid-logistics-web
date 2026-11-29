@@ -12,6 +12,12 @@ where id='a9000000-0000-4000-8000-000000000001';
 insert into public.staff_memberships(user_id,staff_role,status)
 values('a9000000-0000-4000-8000-000000000001','super_admin','active');
 
+create temporary table operating_settings_before on commit drop as
+select handover_buffer_minutes
+from public.service_area_operational_settings
+where service_area_id='10000000-0000-4000-8000-000000000001';
+grant select on operating_settings_before to service_role;
+
 do $$
 begin
   if has_function_privilege('anon','public.update_service_area_operational_settings(uuid,uuid,jsonb,text)','execute')
@@ -61,7 +67,7 @@ begin
       and action='service_area_operational_settings.updated'
       and resource_id='10000000-0000-4000-8000-000000000001'
       and metadata->>'reason'='Validate atomic operating settings history'
-      and metadata#>>'{previous,handover_buffer_minutes}' is null
+      and metadata#>>'{previous,handover_buffer_minutes}' is not distinct from (select handover_buffer_minutes::text from operating_settings_before)
       and metadata#>>'{current,handover_buffer_minutes}'='15'
       and metadata#>>'{current,safe_completion_buffer_minutes}'='20'
   ) then raise exception 'immutable before/after operating-settings audit evidence missing'; end if;

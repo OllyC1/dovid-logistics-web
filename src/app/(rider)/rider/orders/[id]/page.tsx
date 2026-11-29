@@ -18,13 +18,16 @@ export default async function RiderOrderPage({ params }: { params: Promise<{ id:
     .maybeSingle();
 
   if (!order) notFound();
-  const [{ data: assignment }, { data: returningAssignment }, { data: proof }, { data: waiting }] = await Promise.all([
+  const admin = createSupabaseAdminClient();
+  const [{ data: assignment }, { data: returningAssignment }, { data: proof }, { data: waiting }, { data: verifiedPaymentClearance }] = await Promise.all([
     supabase.from("delivery_assignments").select("delivery_run_id").eq("order_id", id).is("released_at", null).maybeSingle(),
     supabase.from("run_assignments").select("run_id").eq("order_id", id).eq("status", "returning").limit(1).maybeSingle(),
-    createSupabaseAdminClient().from("delivery_proofs").select("completed_at,recipient_name").eq("order_id", id).maybeSingle(),
+    admin.from("delivery_proofs").select("completed_at,recipient_name").eq("order_id", id).maybeSingle(),
     supabase.from("delivery_waiting_sessions").select("id,started_at,free_waiting_minutes_snapshot,fee_per_minute_kobo_snapshot,status").eq("order_id", id).in("status", ["running", "paused"]).maybeSingle(),
+    admin.rpc("order_has_verified_payment_clearance", { target_order_id: id }),
   ]);
   const additionalStops=(order.additional_stops??[]) as Array<{address:string}>;
+  const paymentCleared = verifiedPaymentClearance === true;
 
   return <>
     <p className="eyebrow">Assigned delivery</p>
@@ -32,10 +35,10 @@ export default async function RiderOrderPage({ params }: { params: Promise<{ id:
       <h1 className="break-words text-2xl font-extrabold text-navy sm:text-3xl">{order.order_reference}</h1>
       <span className="rounded-full bg-orange/10 px-4 py-2 text-sm font-bold capitalize text-orange">{order.delivery_status.replaceAll("_", " ")}</span>
     </div>
-    {returningAssignment ? <div className="mt-7 rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950">Return authorized by dispatch. Keep the parcel secure and hand it only to the confirmed sender or their authorized representative.</div> : <div className="mt-7 rounded-2xl bg-navy p-4 text-sm font-bold text-white">Release the parcel only when payment status is <span className="text-orange">paid</span>. Current status: <span className="capitalize">{order.payment_status}</span>. Riders may contact the sender or receiver directly using the phone numbers below.</div>}
+    {returningAssignment ? <div className="mt-7 rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950">Return authorized by dispatch. Keep the parcel secure and hand it only to the confirmed sender or their authorized representative.</div> : paymentCleared ? <div className="mt-7 rounded-2xl bg-emerald-50 p-4 text-sm font-bold leading-6 text-emerald-950">All required payments are verified. Confirm the recipient before handing over the parcel.</div> : <div className="mt-7 rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950">Do not hand over the parcel yet. A required payment or payment review is still outstanding. Keep the parcel and ask the payer to use the secure Dovid payment link. Contact dispatch if they need help.</div>}
     {!returningAssignment && order.payer !== "sender" && order.payment_status !== "paid" ? <ReceiverPaymentLink orderId={order.id}/> : null}
-    {!returningAssignment ? <RiderStatusControls orderId={order.id} currentStatus={order.delivery_status as DeliveryStatus} paymentStatus={order.payment_status as PaymentStatus}/> : null}
-    {!returningAssignment ? <DeliveryProofForm orderId={order.id} expectedRecipientName={order.recipient_name} deliveryStatus={order.delivery_status as DeliveryStatus} paymentStatus={order.payment_status as PaymentStatus} existingProof={proof ? { completedAt: proof.completed_at, recipientName: proof.recipient_name } : null}/> : null}
+    {!returningAssignment ? <RiderStatusControls orderId={order.id} currentStatus={order.delivery_status as DeliveryStatus} paymentCleared={paymentCleared}/> : null}
+    {!returningAssignment ? <DeliveryProofForm orderId={order.id} expectedRecipientName={order.recipient_name} deliveryStatus={order.delivery_status as DeliveryStatus} paymentStatus={order.payment_status as PaymentStatus} paymentCleared={paymentCleared} existingProof={proof ? { completedAt: proof.completed_at, recipientName: proof.recipient_name } : null}/> : null}
     {returningAssignment ? <ReturnToSenderForm orderId={order.id} expectedSenderName={order.sender_name} /> : null}
     <DeliveryOperationsForms
       orderId={order.id}

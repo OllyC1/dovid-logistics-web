@@ -25,7 +25,8 @@ describe("delivery proof workflow contract", () => {
 
   it("gives the rider a mobile-first confirmation form and a clear unpaid state", () => {
     expect(form).toContain('min-h-12');
-    expect(form).toContain('Verified payment is still outstanding');
+    expect(form).toContain('A required payment is still outstanding');
+    expect(form).toContain('!paymentCleared');
     expect(form).toContain('Record recipient confirmation');
     expect(form).toContain('Keep the parcel');
     expect(orderPage).toContain('<DeliveryProofForm');

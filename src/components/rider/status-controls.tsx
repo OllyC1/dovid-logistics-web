@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ActionFeedback } from "@/components/ui/action-feedback";
 import { allowedTransitions } from "@/features/orders/state-machine";
-import type { DeliveryStatus, PaymentStatus } from "@/types/domain";
+import type { DeliveryStatus } from "@/types/domain";
 
 const riderStatuses = new Set<DeliveryStatus>([
   "rider_en_route_to_pickup",
@@ -37,12 +37,12 @@ const successMessages: Partial<Record<DeliveryStatus, string>> = {
   delivery_failed: "Delivery issue recorded for dispatch review."
 };
 
-export function RiderStatusControls({orderId,currentStatus,paymentStatus}:{orderId:string;currentStatus:DeliveryStatus;paymentStatus:PaymentStatus}){
+export function RiderStatusControls({orderId,currentStatus,paymentCleared}:{orderId:string;currentStatus:DeliveryStatus;paymentCleared:boolean}){
   const router=useRouter();
   const [optimisticStatus,setOptimisticStatus]=useState<{ server: DeliveryStatus; value: DeliveryStatus } | null>(null);
   const [state,setState]=useState({pending:"",error:"",success:""});
   const displayStatus=optimisticStatus?.server===currentStatus?optimisticStatus.value:currentStatus;
-  const targets=allowedTransitions[displayStatus].filter(status=>riderStatuses.has(status)&&!(status==="delivered"&&paymentStatus!=="paid"));
+  const targets=allowedTransitions[displayStatus].filter(status=>riderStatuses.has(status)&&!(status==="delivered"&&!paymentCleared));
 
   async function transition(status:DeliveryStatus){
     setState({pending:status,error:"",success:""});

@@ -20,11 +20,22 @@ describe("RiderStatusControls", () => {
       headers: { "Content-Type": "application/json" },
     })));
 
-    render(<RiderStatusControls orderId="order-1" currentStatus="assigned" paymentStatus="paid" />);
+    render(<RiderStatusControls orderId="order-1" currentStatus="assigned" paymentCleared />);
     fireEvent.click(screen.getByRole("button", { name: "Start pickup journey" }));
 
     expect(await screen.findByRole("button", { name: "Confirm pickup" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Pickup journey started");
     await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
+  });
+
+  it("hides delivery completion while any mandatory payment is outstanding", () => {
+    render(<RiderStatusControls orderId="order-1" currentStatus="arrived_at_destination" paymentCleared={false} />);
+    expect(screen.queryByRole("button", { name: "Complete delivery" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Mark awaiting payment" })).toBeTruthy();
+  });
+
+  it("offers delivery completion only after full payment clearance", () => {
+    render(<RiderStatusControls orderId="order-1" currentStatus="arrived_at_destination" paymentCleared />);
+    expect(screen.getByRole("button", { name: "Complete delivery" })).toBeTruthy();
   });
 });

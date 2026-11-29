@@ -31,7 +31,7 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
     const admin=createSupabaseAdminClient();
     if(nextStatus==="delivered"){
       const {error}=await admin.rpc("complete_delivery_handover",{target_order_id:id,actor_id:auth.user.id,request_idempotency_key:parsed.data.idempotencyKey});
-      if(error)return NextResponse.json({error:error.message},{status:409});
+      if(error)return NextResponse.json({error:error.message.includes("payment clearance required")?"A required payment is still outstanding. Keep the parcel and ask the payer to complete the secure payment before handover.":error.message},{status:409});
       return NextResponse.json({status:nextStatus});
     }
     const {error}=await admin.rpc("transition_delivery_order",{order_id:id,new_status:nextStatus,metadata:{source:"rider_workspace",actorUserId:auth.user.id,actorRole:auth.role}});
