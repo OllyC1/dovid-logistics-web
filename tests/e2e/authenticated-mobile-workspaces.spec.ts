@@ -128,7 +128,7 @@ async function createRiderFixture({ withRun = false }: { withRun?: boolean } = {
     sender_phone: "08000000000",
     recipient_name: "Controlled Receiver",
     recipient_phone: "08000000001",
-    payer: "receiver",
+    payer: "receiver_before_delivery",
     payment_method: "online",
     delivery_status: "awaiting_assignment",
     payment_status: "pending",

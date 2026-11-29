@@ -160,7 +160,7 @@ export async function createControlledRiderFixture(
       delivery_longitude: 3.8796, sender_name: "Controlled Sender", sender_phone: "08000000000",
       // Receiver-paid fixtures avoid exercising the real sender auto-dispatch
       // trigger. The payment is still fully cleared before rider assignment.
-      recipient_name: "Controlled Receiver", recipient_phone: "08000000001", payer: "receiver",
+      recipient_name: "Controlled Receiver", recipient_phone: "08000000001", payer: "receiver_before_delivery",
       payment_method: "online", delivery_status: "awaiting_assignment", payment_status: "pending",
       distance_meters: 4_000, quoted_amount_minor: 10_000, currency: "NGN",
     });
