@@ -66,7 +66,7 @@ This evidence does not make the service production-ready. The physical fleet, fi
 | Fleet readiness | Company-owned motorcycles, physical capacity measurements, safety checks, verified riders, assignments and successful two-bike conflict/capacity tests; plate and descriptive metadata are optional |
 | Commercial approval | Approved active rate card, cost assumptions, profitability floor, service hours, distance thresholds, charges, promotions, rider capacity and escalation procedure |
 | Domain/providers | Custom domain connected; Supabase, Paystack, Google and Resend URLs/restrictions updated and retested |
-| Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence captured at 375px and 390px; one physical low-end Android pass on a real mobile network remains |
+| Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence captured at 375px and 390px; the physical-device and real-network matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md) remains |
 
 ## Current recorded operating state — 29 November 2026
 
@@ -175,4 +175,4 @@ The remaining actions require provider-plan changes, real-world approval, contro
 - approved commercial operating configuration;
 - encrypted off-device owner-held storage for the verified logical export, recorded retention/RPO/RTO ownership, and either the runbook-required non-production-project restore or an explicit approval to use the completed isolated full-stack drill as the Free-plan recovery environment;
 - final-domain Paystack TEST acceptance, Resend application-email delivery, Google Maps JavaScript, Places and representative Routes are complete; repeat the provider checks after any credential, restriction, callback or deployment-origin change;
-- a final physical low-end Android handset pass on a real mobile network; the final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete.
+- the physical-device and real-network matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md); the final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete.
