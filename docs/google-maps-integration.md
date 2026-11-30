@@ -76,7 +76,7 @@ On 29 November 2026, the provider matrix was expanded to Akobo, Bodija, Universi
 
 All sampled corridors were below the current 30,000-metre standard-distance threshold. This proves provider resolution and recorded polygon containment for the samples; it does not replace physical road-access, address-edge or motorcycle-restriction field checks.
 
-The customer booking review now receives the encoded road polyline from the same server-side Routes calculation used by pricing. It renders one combined mobile-first pickup/stops/destination map and an external Google Maps route link. Internal zone codes and planning labels remain operational details and are not presented to customers. The complete mocked booking journey passed at 375px and 390px.
+The customer booking review now receives the encoded road polyline from the same server-side Routes calculation used by pricing. It renders one combined mobile-first pickup/stops/destination map and an external Google Maps route link. Internal zone codes and planning labels remain operational details and are not presented to customers. The complete mocked booking journey passed at 375px and 390px. After deployment `6b0cbd8f25f0cf389313574f`, the deployed-only browser check used mocked application responses but the real deployed Maps JavaScript key and Google runtime; the route canvas rendered without authentication, referrer or key errors at both mobile widths and created no application record.
 
 ## Activation checklist
 
