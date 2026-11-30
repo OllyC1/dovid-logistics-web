@@ -33,6 +33,7 @@ Paystack currently documents webhook source addresses `52.31.139.75`, `52.49.173
 ## Implemented payment controls
 
 - Sender, receiver, and supplemental checkouts are initialized server-side.
+- Live-mode main and supplemental intent reservation fails closed before any financial write unless the effective active commercial configuration has a reviewed margin, provider fee rules and failed-delivery allowance.
 - Receiver links are hashed in the database, expire, are consumed after settlement, and do not require a receiver account.
 - Active main and supplemental payment intents are idempotent and expire locally after 30 minutes.
 - Callback verification and signed webhooks check provider reference, exact amount, exact currency, provider mode, and provider status.

@@ -45,3 +45,5 @@ The pricing engine can represent the percentage, fixed fee, waiver threshold and
 7. Repeat Paystack TEST sender, receiver and supplemental payment journeys on the activated version.
 
 Do not enable live Paystack until the Super Admin launch panel reports commercial pricing ready and the provider, field-device, coverage and recovery gates in [production-readiness.md](./production-readiness.md) are complete.
+
+Live checkout also enforces this rule server-side. When `ENABLE_LIVE_PAYMENTS=true`, both main and supplemental payment-intent reservation query the effective active cost configuration before reading or writing any payment intent. Missing or incomplete assumptions pause checkout with a temporary-unavailability response. Paystack TEST checkout remains available while live mode is disabled so controlled acceptance can continue.

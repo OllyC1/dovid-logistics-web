@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { assertLivePaymentCommercialReadiness } from "@/features/payments/commercial-readiness";
 
 export const PAYMENT_INTENT_TTL_MS = 30 * 60 * 1000;
 
@@ -54,6 +55,7 @@ function assertReceiptEmail(intent: { receipt_email: string | null }, receiptEma
 }
 
 export async function getOrCreateMainPaymentIntent(admin: SupabaseClient, input: MainIntentInput) {
+  await assertLivePaymentCommercialReadiness(admin);
   const now = new Date();
   const receiptEmail = input.receiptEmail.trim().toLowerCase();
   const { data: active, error: activeError } = await admin.from("payment_intents")
@@ -101,6 +103,7 @@ export async function getOrCreateMainPaymentIntent(admin: SupabaseClient, input:
 }
 
 export async function getOrCreateSupplementalPaymentIntent(admin: SupabaseClient, input: SupplementalIntentInput) {
+  await assertLivePaymentCommercialReadiness(admin);
   const now = new Date();
   const receiptEmail = input.receiptEmail.trim().toLowerCase();
   const { data: active, error: activeError } = await admin.from("payment_intents")
