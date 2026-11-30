@@ -1,15 +1,16 @@
 import { applyBasisPoints, assertSafeInteger, ceilDivide, medianKobo, roundUpToIncrement } from "./money";
-import type { EligibleCompetitorQuote, FinancialConfig, InternalQuoteBreakdown, PromotionInput, QuoteEngineInput, QuoteEngineResult, RateCardBand } from "./types";
+import type { EligibleCompetitorQuote, FinancialConfig, InternalQuoteBreakdown, PaymentRail, PromotionInput, QuoteEngineInput, QuoteEngineResult, RateCardBand } from "./types";
 
 const ZERO_COST_FIELDS = ["expectedFailedDeliveryCost", "expectedReturnDeliveryCost", "routeSpecificOperationalCost"] as const;
 
 export function validateFinancialConfig(config: FinancialConfig) {
-  const integerFields = [config.version, config.fleetSize, config.workingDaysPerMonth, config.riderBaseSalaryMonthlyKobo, config.riderMaximumBonusMonthlyKobo, config.fuelPricePerLitreKobo, config.maintenanceReservePerKmKobo, config.depreciationReservePerKmKobo, config.overheadPerBikeMonthlyKobo, config.targetDeliveriesPerBikePerDay, config.targetOperatingMarginBps, config.competitorDiscountTargetBps, config.minimumCustomerFareKobo, config.estimatedEmptyKmPerOrderMilli, config.freeWaitingMinutes, config.waitingBlockMinutes, config.waitingFeePerBlockKobo, config.roundingIncrementKobo, config.expressPremiumBps, config.scheduledPremiumKobo, config.extraStopFeeKobo, config.oversizedHandlingFeeKobo, config.weatherSurchargeBps, config.returnDeliveryBps, config.taxRateBps, config.paymentPercentageFeeBps.online, config.paymentPercentageFeeBps.bank_transfer, config.paymentFixedFeeKobo.online, config.paymentFixedFeeKobo.bank_transfer, config.minimumCompetitorSamples, config.competitorFreshnessDays];
+  const integerFields = [config.version, config.fleetSize, config.workingDaysPerMonth, config.riderBaseSalaryMonthlyKobo, config.riderMaximumBonusMonthlyKobo, config.fuelPricePerLitreKobo, config.maintenanceReservePerKmKobo, config.depreciationReservePerKmKobo, config.overheadPerBikeMonthlyKobo, config.targetDeliveriesPerBikePerDay, config.targetOperatingMarginBps, config.competitorDiscountTargetBps, config.minimumCustomerFareKobo, config.estimatedEmptyKmPerOrderMilli, config.freeWaitingMinutes, config.waitingBlockMinutes, config.waitingFeePerBlockKobo, config.roundingIncrementKobo, config.expressPremiumBps, config.scheduledPremiumKobo, config.extraStopFeeKobo, config.oversizedHandlingFeeKobo, config.weatherSurchargeBps, config.returnDeliveryBps, config.taxRateBps, config.paymentPercentageFeeBps.online, config.paymentPercentageFeeBps.bank_transfer, config.paymentFixedFeeKobo.online, config.paymentFixedFeeKobo.bank_transfer, config.paymentFixedFeeWaiverBelowKobo?.online ?? 0, config.paymentFixedFeeWaiverBelowKobo?.bank_transfer ?? 0, config.paymentFeeCapKobo?.online ?? 0, config.paymentFeeCapKobo?.bank_transfer ?? 0, config.minimumCompetitorSamples, config.competitorFreshnessDays];
   integerFields.forEach((value, index) => assertSafeInteger(value, `config[${index}]`));
   if (config.motorcycleFuelEfficiencyKmPerLitre <= 0 || config.workingDaysPerMonth <= 0 || config.targetDeliveriesPerBikePerDay <= 0 || config.roundingIncrementKobo <= 0 || config.waitingBlockMinutes <= 0) throw new Error("Invalid financial configuration denominator");
   if (config.targetOperatingMarginBps < 0 || config.targetOperatingMarginBps >= 10_000) throw new Error("Invalid target operating margin");
   if (config.competitorDiscountTargetBps < 0 || config.competitorDiscountTargetBps > 10_000) throw new Error("Invalid competitor discount target");
   if ([config.expressPremiumBps, config.weatherSurchargeBps, config.returnDeliveryBps, config.taxRateBps, config.paymentPercentageFeeBps.online, config.paymentPercentageFeeBps.bank_transfer].some(value => value < 0)) throw new Error("Invalid percentage configuration");
+  if ([config.paymentFixedFeeKobo.online, config.paymentFixedFeeKobo.bank_transfer, config.paymentFixedFeeWaiverBelowKobo?.online ?? 0, config.paymentFixedFeeWaiverBelowKobo?.bank_transfer ?? 0, config.paymentFeeCapKobo?.online ?? 0, config.paymentFeeCapKobo?.bank_transfer ?? 0].some(value => value < 0)) throw new Error("Invalid payment fee configuration");
   for (const field of ZERO_COST_FIELDS) {
     const cost = config[field];
     assertSafeInteger(cost.amountKobo, field);
@@ -44,11 +45,21 @@ function promotionDiscount(priceKobo: number, promotions: PromotionInput[]) {
   }, 0);
 }
 
+export function paymentProcessingFeeKobo(grossChargeKobo: number, config: FinancialConfig, paymentMethod: PaymentRail) {
+  assertSafeInteger(grossChargeKobo, "grossChargeKobo");
+  if (grossChargeKobo < 0) throw new Error("Gross charge cannot be negative");
+  const waiverThreshold = config.paymentFixedFeeWaiverBelowKobo?.[paymentMethod] ?? 0;
+  const fixedFeeKobo = waiverThreshold > 0 && grossChargeKobo < waiverThreshold ? 0 : config.paymentFixedFeeKobo[paymentMethod];
+  const uncappedFeeKobo = applyBasisPoints(grossChargeKobo, config.paymentPercentageFeeBps[paymentMethod]) + fixedFeeKobo;
+  const feeCapKobo = config.paymentFeeCapKobo?.[paymentMethod] ?? 0;
+  return feeCapKobo > 0 ? Math.min(uncappedFeeKobo, feeCapKobo) : uncappedFeeKobo;
+}
+
 function priceEconomics(customerTotalKobo: number, operationalCostKobo: number, config: FinancialConfig, paymentMethod: QuoteEngineInput["paymentMethod"]) {
   const taxKobo = config.taxTreatment === "none" ? 0 : config.taxTreatment === "exclusive" ? applyBasisPoints(customerTotalKobo, config.taxRateBps) : ceilDivide(customerTotalKobo * config.taxRateBps, 10_000 + config.taxRateBps);
   const grossChargeKobo = config.taxTreatment === "exclusive" ? customerTotalKobo + taxKobo : customerTotalKobo;
   const netRevenueKobo = grossChargeKobo - taxKobo;
-  const paymentFeeKobo = applyBasisPoints(grossChargeKobo, config.paymentPercentageFeeBps[paymentMethod]) + config.paymentFixedFeeKobo[paymentMethod];
+  const paymentFeeKobo = paymentProcessingFeeKobo(grossChargeKobo, config, paymentMethod);
   const profitKobo = netRevenueKobo - operationalCostKobo - paymentFeeKobo;
   const marginBps = netRevenueKobo > 0 ? Math.floor((profitKobo * 10_000) / netRevenueKobo) : -10_000;
   return { taxKobo, grossChargeKobo, netRevenueKobo, paymentFeeKobo, profitKobo, marginBps };

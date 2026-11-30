@@ -40,6 +40,8 @@ export type FinancialConfig = {
   taxTreatment: TaxTreatment;
   paymentPercentageFeeBps: Record<PaymentRail, number>;
   paymentFixedFeeKobo: Record<PaymentRail, MoneyKobo>;
+  paymentFixedFeeWaiverBelowKobo?: Record<PaymentRail, MoneyKobo>;
+  paymentFeeCapKobo?: Record<PaymentRail, MoneyKobo>;
   expectedFailedDeliveryCost: CostInput;
   expectedReturnDeliveryCost: CostInput;
   routeSpecificOperationalCost: CostInput;

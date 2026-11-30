@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import { DEFAULT_FINANCIAL_CONFIG,PROVISIONAL_RATE_CARD } from "@/features/pricing/defaults";
-import { calculateDeliveryQuote,eligibleCompetitorMedian,rateCardPrice } from "@/features/pricing/engine";
+import { calculateDeliveryQuote,eligibleCompetitorMedian,paymentProcessingFeeKobo,rateCardPrice } from "@/features/pricing/engine";
 import type { FinancialConfig,QuoteEngineInput } from "@/features/pricing/types";
 
 const input:QuoteEngineInput={roadDistanceMeters:3000,serviceLevel:"standard",paymentMethod:"online"};
@@ -24,7 +24,9 @@ describe("profitability protection",()=>{
   it("keeps estimated margin at or above target",()=>{const result=quote({roadDistanceMeters:17000});expect(result.internal.estimatedOperatingMarginBps).toBeGreaterThanOrEqual(2000)});
   it("flags a market target that the floor cannot meet",()=>{const cfg=config();cfg.targetDeliveriesPerBikePerDay=1;const competitors=[250000,250000,250000].map((totalKobo,index)=>({id:String(index),totalKobo,quotedAt:new Date().toISOString(),verified:true,comparable:true}));const result=quote({competitorQuotes:competitors},cfg);expect(result.internal.flags).toContain("MARKET_TARGET_NOT_MET")});
   it("validates percentage-fee denominators",()=>{const cfg=config();cfg.targetOperatingMarginBps=9000;cfg.paymentPercentageFeeBps.online=1000;expect(()=>quote({},cfg)).toThrow("denominator")});
-  it("handles tax and percentage payment fees without counting tax as revenue",()=>{const cfg=config();cfg.taxTreatment="inclusive";cfg.taxRateBps=750;cfg.paymentPercentageFeeBps.online=150;cfg.paymentFixedFeeKobo.online=10000;const result=quote({roadDistanceMeters:8000},cfg);expect(result.internal.taxKobo).toBeGreaterThan(0);expect(result.internal.paymentProcessingFeeKobo).toBeGreaterThan(10000);expect(result.internal.estimatedOperatingMarginBps).toBeGreaterThanOrEqual(cfg.targetOperatingMarginBps)});
+  it("handles tax and percentage payment fees without counting tax as revenue",()=>{const cfg=config();cfg.taxTreatment="inclusive";cfg.taxRateBps=750;cfg.paymentPercentageFeeBps.online=150;cfg.paymentFixedFeeKobo.online=10000;cfg.paymentFixedFeeWaiverBelowKobo={online:0,bank_transfer:0};const result=quote({roadDistanceMeters:8000},cfg);expect(result.internal.taxKobo).toBeGreaterThan(0);expect(result.internal.paymentProcessingFeeKobo).toBeGreaterThan(10000);expect(result.internal.estimatedOperatingMarginBps).toBeGreaterThanOrEqual(cfg.targetOperatingMarginBps)});
+  it("applies the Paystack-style fixed-fee waiver below its threshold",()=>{const cfg=config();expect(paymentProcessingFeeKobo(180000,cfg,"online")).toBe(2700);expect(paymentProcessingFeeKobo(250000,cfg,"online")).toBe(13750)});
+  it("caps the provider fee at the configured maximum",()=>{const cfg=config();expect(paymentProcessingFeeKobo(20000000,cfg,"online")).toBe(200000)});
 });
 
 describe("competitor evidence and promotions",()=>{

@@ -1,7 +1,9 @@
 import type { DispatchReadiness } from "@/features/dispatch/readiness";
+import type { CommercialReadiness } from "@/features/pricing/readiness";
 
 type LaunchReadinessPanelProps = {
   dispatch: DispatchReadiness;
+  commercial: CommercialReadiness;
   activeApprovedZones: number;
   activeRateCards: number;
   publicBookingsEnabled: boolean;
@@ -23,6 +25,7 @@ function Gate({ label, value, ready, note }: { label: string; value: string; rea
 export function LaunchReadinessPanel(props: LaunchReadinessPanelProps) {
   const databaseReady = props.activeApprovedZones > 0
     && props.activeRateCards > 0
+    && props.commercial.ready
     && props.dispatch.automaticCapacityAvailable;
 
   return <section aria-labelledby="launch-readiness-heading" className={`mt-8 rounded-3xl border p-4 sm:p-6 ${databaseReady ? "border-emerald-200 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
@@ -37,10 +40,18 @@ export function LaunchReadinessPanel(props: LaunchReadinessPanelProps) {
 
     <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Gate label="Coverage records" value={`${props.activeApprovedZones} active`} ready={props.activeApprovedZones > 0} note="Approved boundaries recorded in the database. Road and address field confirmation remains a separate founder check." />
-      <Gate label="Commercial pricing" value={`${props.activeRateCards} active card${props.activeRateCards === 1 ? "" : "s"}`} ready={props.activeRateCards > 0} note="Only active, non-provisional rate cards count here. Profitability controls still apply to every quote." />
+      <Gate label="Commercial pricing" value={props.commercial.ready ? `${props.activeRateCards} reviewed card${props.activeRateCards === 1 ? "" : "s"}` : `${props.commercial.issues.length} action${props.commercial.issues.length === 1 ? "" : "s"} needed`} ready={props.activeRateCards > 0 && props.commercial.ready} note={props.commercial.ready ? "The active cost assumptions include a positive margin target and complete payment-provider fee rules." : "An active rate card alone is not enough. Provider fees, margin and planning placeholders must be reviewed before real payments."} />
       <Gate label="Dispatch capacity" value={`${props.dispatch.availableParcelSlots} free slot${props.dispatch.availableParcelSlots === 1 ? "" : "s"}`} ready={props.dispatch.automaticCapacityAvailable} note={`${props.dispatch.readyMotorcycles} of ${props.dispatch.totalMotorcycles} motorcycles currently meet the recorded dispatch requirements.`} />
       <Gate label="Optional scheduling guidance" value={props.dispatch.scheduleBuffersConfigured || props.dispatch.riderRestRulesConfigured ? "Partly recorded" : "Not required"} ready note="Handover, end-of-day, continuous-riding and break values may be recorded as guidance, but they do not block otherwise feasible bookings." />
     </div>
+
+    {!props.commercial.ready ? <div className="mt-5 rounded-2xl border border-amber-300 bg-white p-4">
+      <h3 className="font-extrabold text-navy">Commercial actions before live payments</h3>
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-slate">
+        {props.commercial.issues.map((issue) => <li key={issue}>{issue}</li>)}
+      </ul>
+      <a href="/admin/cost-configuration" className="mt-3 inline-flex min-h-11 items-center font-bold text-orange">Prepare a reviewed cost draft</a>
+    </div> : null}
 
     <div className="mt-5 rounded-2xl bg-white p-4">
       <h3 className="font-extrabold text-navy">Current safety switches</h3>

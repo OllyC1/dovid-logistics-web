@@ -1323,6 +1323,17 @@ test("Super Admin completes MFA and controls promotions and immutable rate-card 
   await expect(inviteRole.getByRole("option", { name: "Rider", exact: true })).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Suspend/ })).toHaveCount(0);
 
+  await expectMobilePage(page, "/admin/cost-configuration");
+  const costDraft = page.locator("details").filter({ hasText: "Prepare cost changes" }).first();
+  await costDraft.locator(":scope > summary").click();
+  const providerCosts = costDraft.locator("details").filter({ hasText: "Payment-provider costs" }).first();
+  await providerCosts.locator(":scope > summary").click();
+  await expect(providerCosts.getByLabel("Percentage fee (basis points)")).toHaveCount(2);
+  await expect(providerCosts.getByLabel("Fixed fee (NGN)")).toHaveCount(2);
+  await expect(providerCosts.getByLabel("Waive fixed fee below (NGN)")).toHaveCount(2);
+  await expect(providerCosts.getByLabel("Maximum provider fee (NGN)")).toHaveCount(2);
+  await expectCurrentMobilePage(page, "Super Admin payment-provider cost editor");
+
   await expectMobilePage(page, "/admin/promotions");
   const viewportCode = test.info().project.name === "mobile-375" ? "375" : "390";
   const promotionCode = `E2EMOBILE${viewportCode}${Date.now().toString().slice(-6)}`;

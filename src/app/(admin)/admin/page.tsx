@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { LaunchReadinessPanel } from "@/components/admin/launch-readiness-panel";
 import { assessDispatchReadiness } from "@/features/dispatch/readiness";
+import { assessCommercialReadiness } from "@/features/pricing/readiness";
+import type { FinancialConfig } from "@/features/pricing/types";
 import { getStaffAuthorization } from "@/lib/auth/staff";
 import { assistedBookingsEnabled, livePaymentsEnabled, publicBookingsEnabled } from "@/lib/launch-controls";
 import { formatMoney } from "@/lib/utils";
@@ -16,7 +18,7 @@ export default async function AdminOverview() {
   let launchReadiness: ReactNode = null;
   if (auth.staffRole === "super_admin") {
     const now = new Date().toISOString();
-    const [{ data: vehicles }, { data: riderMemberships }, { data: riderProfiles }, { data: assignments }, { data: settings }, zones, rateCards] = await Promise.all([
+    const [{ data: vehicles }, { data: riderMemberships }, { data: riderProfiles }, { data: assignments }, { data: settings }, zones, rateCards, { data: pricingVersion }] = await Promise.all([
       auth.admin.from("fleet_vehicles").select("id,registration_number,registration_verified_at,manufacturer,model,model_year,operational_status,safety_status,assigned_rider_id,max_active_assignments,capacity_verified_at"),
       auth.admin.from("staff_memberships").select("user_id").eq("staff_role", "rider").eq("status", "active"),
       auth.admin.from("profiles").select("id,full_name").eq("role", "rider"),
@@ -24,6 +26,7 @@ export default async function AdminOverview() {
       auth.admin.from("service_area_operational_settings").select("max_active_assignments_per_rider,handover_buffer_minutes,safe_completion_buffer_minutes,maximum_continuous_riding_minutes,minimum_break_minutes").limit(1).maybeSingle(),
       auth.admin.from("service_zones").select("id", { count: "exact", head: true }).eq("active", true).eq("operational_status", "active").not("approved_at", "is", null).not("boundary_geojson", "is", null),
       auth.admin.from("rate_cards").select("id", { count: "exact", head: true }).eq("active", true).eq("provisional", false).lte("effective_at", now).or(`expires_at.is.null,expires_at.gt.${now}`),
+      auth.admin.from("pricing_configuration_versions").select("assumptions").eq("status", "active").lte("effective_at", now).order("effective_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     const activeMembershipIds = new Set((riderMemberships ?? []).map((membership) => membership.user_id));
     const activeNamedRiderIds = (riderProfiles ?? []).filter((profile) => activeMembershipIds.has(profile.id) && Boolean(profile.full_name?.trim())).map((profile) => profile.id);
@@ -37,8 +40,10 @@ export default async function AdminOverview() {
       maximumContinuousRidingMinutes: settings?.maximum_continuous_riding_minutes ?? null,
       minimumBreakMinutes: settings?.minimum_break_minutes ?? null,
     });
+    const commercial = assessCommercialReadiness(pricingVersion?.assumptions as Partial<FinancialConfig> | null);
     launchReadiness = <LaunchReadinessPanel
       dispatch={dispatch}
+      commercial={commercial}
       activeApprovedZones={zones.count ?? 0}
       activeRateCards={rateCards.count ?? 0}
       publicBookingsEnabled={publicBookingsEnabled()}

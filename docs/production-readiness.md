@@ -73,7 +73,7 @@ This evidence does not make the service production-ready. The physical fleet, fi
 | Paystack TEST | Current release tested for guest sender-pay, authenticated sender-pay, receiver-pay, waiting and redelivery charges, duplicate webhook replay, handover blocking and clearance, refunds and disputes |
 | Service coverage | All six reviewed clusters and the whole-Ibadan fallback are active and standard eligible; final road/address edge checks and founder confirmation of the recorded boundary sources remain |
 | Fleet readiness | Company-owned motorcycles, physical capacity measurements, safety checks, verified riders, assignments and successful two-bike conflict/capacity tests; plate and descriptive metadata are optional |
-| Commercial approval | Approved active rate card, cost assumptions, profitability floor, service hours, distance thresholds, charges, promotions, rider capacity and escalation procedure |
+| Commercial approval | Approve the active rate card, provider costs, margin, failed-delivery allowance, tax treatment and remaining assumptions using [launch-commercial-approval.md](./launch-commercial-approval.md); the Admin panel must report no commercial action outstanding |
 | Domain/providers | Custom domain connected; Supabase, Paystack, Google and Resend URLs/restrictions updated and retested |
 | Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence captured at 375px and 390px; the physical-device and real-network matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md) remains |
 
