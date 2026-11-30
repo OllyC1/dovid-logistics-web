@@ -54,14 +54,34 @@ async function route(origin, destination, intermediates = [], optimize = false) 
   return { distanceMeters: selected.distanceMeters, durationSeconds: Math.ceil(Number.parseFloat(selected.duration)), optimizedIntermediateWaypointIndex: selected.optimizedIntermediateWaypointIndex ?? [] };
 }
 
-const places = Object.fromEntries(await Promise.all(["University of Ibadan", "Bodija Market", "Dugbe", "Akobo", "Oluyole Estate", "Moniya", "Ring Road"].map(async (label) => [label, await resolvePlace(label)])));
+const placeQueries = {
+  akobo: "Akobo Ojurin, Ibadan",
+  bodija: "Bodija Market, Ibadan",
+  universityOfIbadan: "University of Ibadan Main Gate",
+  dugbe: "Dugbe Market, Ibadan",
+  ringRoad: "Ring Road, Ibadan",
+  oluyoleEstate: "Oluyole Estate, Ibadan",
+  eleyele: "Eleyele, Ibadan",
+  apata: "Apata, Ibadan",
+  ologuneru: "Ologuneru, Ibadan",
+  moniya: "Moniya, Ibadan",
+  alakia: "Alakia, Ibadan",
+  egbeda: "Egbeda, Ibadan, Oyo State",
+};
+const places = Object.fromEntries(await Promise.all(Object.entries(placeQueries).map(async ([key, query]) => [key, await resolvePlace(query)])));
 const results = {
   generatedAt: new Date().toISOString(),
   travelMode: "TWO_WHEELER",
   warning: "Provider travel times are planning estimates, not guaranteed motorcycle journey times.",
-  short: await route(places["University of Ibadan"], places["Bodija Market"]),
-  medium: await route(places.Akobo, places.Dugbe),
-  long: await route(places.Moniya, places["Oluyole Estate"]),
-  multiStop: await route(places["University of Ibadan"], places["Ring Road"], [places["Bodija Market"], places.Dugbe], true),
+  places,
+  corridors: {
+    northCentral: await route(places.universityOfIbadan, places.bodija),
+    northeastToCentre: await route(places.akobo, places.dugbe),
+    northeastToWest: await route(places.akobo, places.ologuneru),
+    outskirtsNorthToSouth: await route(places.moniya, places.oluyoleEstate),
+    outskirtsEastToWest: await route(places.egbeda, places.eleyele),
+    outskirtsEastToSouthwest: await route(places.alakia, places.apata),
+    multiStop: await route(places.universityOfIbadan, places.ringRoad, [places.bodija, places.dugbe], true),
+  },
 };
 console.log(JSON.stringify(results, null, 2));

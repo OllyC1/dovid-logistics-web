@@ -17,7 +17,8 @@ test("public routes render metadata and a clear page heading",async({page})=>{
 });
 
 test("customer can choose suggested addresses, see maps and complete booking",async({page},testInfo)=>{
-  test.skip(testInfo.project.name.startsWith("mobile"),"Detailed booking flow is covered once in desktop Chrome");
+  test.skip(!testInfo.project.name.startsWith("mobile"),"The customer route review is mobile-first");
+  await page.route("https://maps.googleapis.com/maps/api/js**",route=>route.abort());
   await page.route("**/api/maps/places**",route=>{
     const url=new URL(route.request().url());
     if(url.pathname==="/api/maps/places"){
@@ -27,7 +28,7 @@ test("customer can choose suggested addresses, see maps and complete booking",as
     const pickup=url.pathname.endsWith("pickup-place");
     return route.fulfill({contentType:"application/json",body:JSON.stringify({address:pickup?"Bodija, Ibadan, Nigeria":"Ring Road, Ibadan, Nigeria",coordinates:pickup?{latitude:7.435,longitude:3.91}:{latitude:7.36,longitude:3.875}})});
   });
-  await page.route("**/api/delivery/quotes",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({quoteId:"quote-1",distanceMeters:5200,customerTotalKobo:230000,currency:"NGN",includedCharges:[{label:"Standard delivery",amountKobo:230000}],expiresAt:new Date(Date.now()+600000).toISOString()})}));
+  await page.route("**/api/delivery/quotes",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({quoteId:"quote-1",distanceMeters:5200,routePolyline:"_p~iF~ps|U_ulLnnqC_mqNvxq`@",customerTotalKobo:230000,currency:"NGN",includedCharges:[{label:"Standard delivery",amountKobo:230000}],expiresAt:new Date(Date.now()+600000).toISOString()})}));
   await page.route("**/api/delivery/quotes/quote-1/confirm",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({confirmed:true})}));
   await page.route("**/api/orders",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({order_id:"order-1",order_reference:"DOV-E2E"})}));
   await page.route("**/api/payments/initialize",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({checkoutUrl:"http://127.0.0.1:3000/mock-checkout-sender"})}));
@@ -38,7 +39,8 @@ test("customer can choose suggested addresses, see maps and complete booking",as
   await page.getByRole("button",{name:/Bodija/}).click();
   await page.getByLabel("Where should we deliver it?").fill("Ring Road");
   await page.getByRole("button",{name:/Ring Road/}).click();
-  await expect(page.getByTitle(/map/)).toHaveCount(2);
+  await expect(page.getByRole("link",{name:/Location confirmed/})).toHaveCount(2);
+  await expect(page.getByTitle(/map/)).toHaveCount(0);
   await page.getByRole("button",{name:"Continue"}).click();
   await page.getByRole("button",{name:"Continue"}).click();
   await page.getByLabel("Your name").fill("Sender Test");
@@ -46,7 +48,11 @@ test("customer can choose suggested addresses, see maps and complete booking",as
   await page.getByLabel("Receiver's name").fill("Receiver Test");
   await page.getByLabel("Receiver's phone number").fill("08000000001");
   await page.getByRole("button",{name:"See my price"}).click();
+  await expect(page.getByRole("heading",{name:"Your road route"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open full route in Google Maps"})).toHaveAttribute("href",/google\.com\/maps\/dir/);
   await expect(page.getByText(/2,300/).first()).toBeVisible();
+  const width=await page.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));
+  expect(width.document).toBeLessThanOrEqual(width.viewport);
   await page.getByRole("button",{name:"Continue to payment"}).click();
   await page.getByRole("button",{name:"Create delivery and pay"}).click();
   await expect(page).toHaveURL(/\/mock-checkout-sender/);

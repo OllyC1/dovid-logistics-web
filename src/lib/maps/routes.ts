@@ -6,12 +6,12 @@ export async function getRouteDistance(origin: Coordinates, destination: Coordin
   if (!key) throw new Error("Routing is not configured");
   const response = await googleMapsRequest("compute_route", "https://routes.googleapis.com/directions/v2:computeRoutes", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.legs.distanceMeters,routes.legs.duration" },
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.legs.distanceMeters,routes.legs.duration,routes.polyline.encodedPolyline" },
     body: JSON.stringify({ origin: { location: { latLng: origin } }, destination: { location: { latLng: destination } }, intermediates: intermediates.map(latLng => ({ location: { latLng } })), travelMode: "TWO_WHEELER", routingPreference: "TRAFFIC_AWARE" }),
     cache: "no-store"
   });
   if (!response.ok) throw new Error("Route provider could not calculate this journey");
-  const body = await response.json() as { routes?: Array<{ distanceMeters: number; duration: string; legs?: Array<{ distanceMeters: number; duration: string }> }> };
+  const body = await response.json() as { routes?: Array<{ distanceMeters: number; duration: string; legs?: Array<{ distanceMeters: number; duration: string }>; polyline?: { encodedPolyline?: string } }> };
   if (!body.routes?.[0]) throw new Error("No supported route was found");
   return body.routes[0];
 }

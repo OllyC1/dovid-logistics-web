@@ -39,7 +39,7 @@ Provider failure never falls back to straight-line distance for a customer quote
 
 ## Validation
 
-Run `npm run validate:maps` only in a controlled test environment. It reads `.env.local`, resolves representative Ibadan places and makes short, medium, long and optimized multi-stop requests. It prints route metrics but never prints credentials.
+Run `npm run validate:maps` only in a controlled test environment. It reads `.env.local`, resolves representative addresses across all six Ibadan operating clusters and makes cross-city plus optimized multi-stop requests. It prints the resolved provider address, coordinates and route metrics but never prints credentials.
 
 Live validation on 14 November 2026 successfully resolved Places sessions and returned these two-wheel route results:
 
@@ -64,6 +64,20 @@ On 18 November 2026, executable Chrome acceptance at `https://dovid-logistics-pr
 
 On 25 November 2026, the same executable validator passed from the final `https://dovidlogistics.com` origin: Maps JavaScript and its runtime bundle returned HTTP 200 with no authentication, referrer, activation, billing, quota or request-failure signal. Places resolution and `TWO_WHEELER` Routes also passed with 11,664 m / 1,159 s short, 12,358 m / 1,257 s medium, 25,481 m / 2,706 s long and 27,195 m / 2,881 s optimized multi-stop results in provider order `[0, 1]`.
 
+On 29 November 2026, the provider matrix was expanded to Akobo, Bodija, University of Ibadan, Dugbe, Ring Road, Oluyole Estate, Eleyele, Apata, Ologuneru, Moniya, Alakia and Egbeda. All 12 Places sessions resolved to Ibadan/Oyo addresses. Every resolved point was covered by both a specific active reviewed polygon and the whole-Ibadan fallback. Seven `TWO_WHEELER` road checks returned:
+
+- University of Ibadan to Bodija: 1,428 metres / 194 seconds.
+- Akobo to Dugbe: 13,287 metres / 1,547 seconds.
+- Akobo to Ologuneru: 16,874 metres / 1,721 seconds.
+- Moniya to Oluyole Estate: 24,503 metres / 2,151 seconds.
+- Egbeda to Eleyele: 23,282 metres / 2,485 seconds.
+- Alakia to Apata: 21,289 metres / 2,068 seconds.
+- UI to Ring Road through Bodija and Dugbe: 15,645 metres / 2,109 seconds, provider order `[0, 1]`.
+
+All sampled corridors were below the current 30,000-metre standard-distance threshold. This proves provider resolution and recorded polygon containment for the samples; it does not replace physical road-access, address-edge or motorcycle-restriction field checks.
+
+The customer booking review now receives the encoded road polyline from the same server-side Routes calculation used by pricing. It renders one combined mobile-first pickup/stops/destination map and an external Google Maps route link. Internal zone codes and planning labels remain operational details and are not presented to customers. The complete mocked booking journey passed at 375px and 390px.
+
 ## Activation checklist
 
 - Confirm Places API (New), Routes API and Maps JavaScript API are enabled in the intended Google Cloud project.
@@ -72,5 +86,5 @@ On 25 November 2026, the same executable validator passed from the final `https:
 - Provision fixed backend egress before enabling IP restrictions, or route Maps web-service calls through controlled infrastructure.
 - Configure shared rate limiting, Google Cloud quotas, budget alerts and usage dashboards.
 - Run representative routes at operating times and compare estimates with observed journeys.
-- Revalidate the attributed active polygons against actual roads and deliverable addresses before public launch. Zones A–E are standard-eligible; Zone F and the citywide fallback require manual dispatch approval.
-- Keep public booking, assisted booking confirmation and live Paystack disabled until operational sign-off.
+- Revalidate the attributed active polygons against actual roads and deliverable addresses before launch. Zones A–F and the whole-Ibadan fallback are standard eligible; distance, service hours, fleet capacity, package, profitability and payment safeguards still apply.
+- Public booking is visible for controlled founder testing. Keep assisted-booking confirmation and live Paystack disabled until operational sign-off.

@@ -289,7 +289,7 @@ export async function POST(request: NextRequest) {
         throw new Error("The secure guest quote could not be prepared.");
       }
     }
-    return NextResponse.json({ quoteId, ...(guestQuoteToken ? { guestQuoteToken } : {}), status: "created", eligibility: decision.decision, message: decision.message, currency: result.currency, customerTotalKobo: result.customerTotalKobo, amountMinor: result.customerTotalKobo, expiresAt: result.expiresAt, distanceMeters: route.distanceMeters, duration: route.duration, serviceLevel: parsed.data.serviceLevel, includedCharges: result.includedCharges, explanation: "Delivery fee calculated using your route, operating capacity and service type." }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ quoteId, ...(guestQuoteToken ? { guestQuoteToken } : {}), status: "created", eligibility: decision.decision, message: decision.message, currency: result.currency, customerTotalKobo: result.customerTotalKobo, amountMinor: result.customerTotalKobo, expiresAt: result.expiresAt, distanceMeters: route.distanceMeters, duration: route.duration, routePolyline: route.polyline?.encodedPolyline, serviceLevel: parsed.data.serviceLevel, includedCharges: result.includedCharges, explanation: "Delivery fee calculated using your route, operating capacity and service type." }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "We could not check this route right now.", code: "AVAILABILITY_UNAVAILABLE", manualReview: true }, { status: 503 });
   }

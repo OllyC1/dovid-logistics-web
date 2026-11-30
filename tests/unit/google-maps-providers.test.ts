@@ -35,6 +35,14 @@ describe("Google Maps providers", () => {
     await expect(getRouteDistance({ latitude: 7.4, longitude: 3.9 }, { latitude: 7.3, longitude: 3.8 })).rejects.toThrow("Route provider could not calculate this journey");
   });
 
+  it("requests the provider road polyline for the customer route map", async () => {
+    const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ routes: [{ distanceMeters: 5200, duration: "900s", polyline: { encodedPolyline: "ibadan-route" } }] }), { status: 200 }));
+    vi.stubGlobal("fetch", request);
+    const route = await getRouteDistance({ latitude: 7.4, longitude: 3.9 }, { latitude: 7.3, longitude: 3.8 });
+    expect(route.polyline?.encodedPolyline).toBe("ibadan-route");
+    expect((request.mock.calls[0][1] as RequestInit).headers).toMatchObject({ "X-Goog-FieldMask": expect.stringContaining("routes.polyline.encodedPolyline") });
+  });
+
   it("restores pickup-before-drop-off after provider optimization", async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ routes: [{ distanceMeters: 1000, duration: "300s", optimizedIntermediateWaypointIndex: [0] }] }), { status: 200 }))

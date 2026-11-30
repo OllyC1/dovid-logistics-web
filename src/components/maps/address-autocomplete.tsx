@@ -106,6 +106,6 @@ export function AddressAutocomplete({ label, value, onChange, namePrefix, placeh
     {selected && showMapPreview ? <div className="overflow-hidden rounded-2xl border border-navy/10 bg-cloud">
       <iframe className="pointer-events-none hidden h-48 w-full border-0 sm:block" title={`${label} map`} src={`${mapUrl}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
       <a className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-orange" href={mapUrl} target="_blank" rel="noreferrer">Open in Google Maps <ExternalLink className="size-4" aria-hidden="true" /></a>
-    </div> : !selected ? <p className="text-xs leading-5 text-slate">Choose a suggestion so we can confirm the exact location and show it on the map.</p> : null}
+    </div> : selected ? <a className="flex min-h-11 items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-900" href={mapUrl} target="_blank" rel="noreferrer"><MapPin className="size-4 shrink-0" aria-hidden="true" />Location confirmed · Open in Google Maps <ExternalLink className="ml-auto size-4 shrink-0" aria-hidden="true" /></a> : <p className="text-xs leading-5 text-slate">Choose a suggestion so we can confirm the exact location and show it on the map.</p>}
   </div>;
 }
