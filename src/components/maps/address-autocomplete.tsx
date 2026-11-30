@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ExternalLink, Loader2, MapPin, Search } from "lucide-react";
 import type { PlaceSuggestion } from "@/lib/maps/places";
 
 export type AddressValue = { address: string; latitude: string; longitude: string };
+
+const subscribeToHydration = () => () => undefined;
+const getClientHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
 
 type Props = {
   label: string;
@@ -19,6 +23,7 @@ type Props = {
 export function AddressAutocomplete({ label, value, onChange, namePrefix, placeholder = "Start typing a street, landmark or area", required = true, showMapPreview = true }: Props) {
   const listId = useId();
   const sessionToken = useRef("");
+  const ready = useSyncExternalStore(subscribeToHydration, getClientHydrationSnapshot, getServerHydrationSnapshot);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
@@ -82,6 +87,7 @@ export function AddressAutocomplete({ label, value, onChange, namePrefix, placeh
             onChange({ address: event.target.value, latitude: "", longitude: "" });
           }}
           placeholder={placeholder}
+          disabled={!ready}
           required={required}
           autoComplete="off"
           role="combobox"
@@ -102,6 +108,7 @@ export function AddressAutocomplete({ label, value, onChange, namePrefix, placeh
       </li>)}
       <li className="px-4 py-2 text-right text-xs text-slate" translate="no">Google Maps</li>
     </ul> : null}
+    {!ready ? <p className="text-xs leading-5 text-slate" role="status">Getting address search ready…</p> : null}
     {message ? <p className="text-xs leading-5 text-slate" role="status">{message}</p> : null}
     {selected && showMapPreview ? <div className="overflow-hidden rounded-2xl border border-navy/10 bg-cloud">
       <iframe className="pointer-events-none hidden h-48 w-full border-0 sm:block" title={`${label} map`} src={`${mapUrl}&z=16&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />

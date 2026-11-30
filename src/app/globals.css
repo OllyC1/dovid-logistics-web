@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+body:has(#mobile-site-menu:popover-open) {
+  overflow: hidden;
+}
+
 @theme inline {
   --color-navy: #0b1f44;
   --color-navy-soft: #17356e;
