@@ -1236,7 +1236,7 @@ test("staff invitation, identity approval and trusted role routing complete on m
   await invitePanel.getByRole("button", { name: new RegExp(`Send ${intendedRole} invitation`, "i") }).click();
   expect((await invitationResponse).status()).toBe(201);
   await expect(page.getByRole("status")).toContainText(`${intendedRole === "admin" ? "Admin" : "Rider"} invitation prepared`);
-  await expect(page.getByRole("status")).toContainText("Access stays inactive until the invitation is accepted and a Super Admin completes the approval");
+  await expect(page.getByRole("status")).toContainText("Access stays inactive until the invitation is accepted and a Super Admin completes approval");
   await expectCurrentMobilePage(page, "staff invitation confirmation");
 
   const { data: invitation, error: invitationError } = await admin.from("staff_invitations")
