@@ -18,7 +18,7 @@ test("deployed public navigation and route review remain clear on a slow mobile 
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.locator('summary[aria-label="Site navigation"]').click();
   await expect(page.getByRole("dialog", { name: "Site menu" })).toBeVisible();
   await page.getByRole("link", { name: "Log in" }).click();
   await expect(page).toHaveURL(/\/login/);

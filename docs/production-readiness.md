@@ -27,6 +27,7 @@ This evidence does not make the service production-ready. The physical fleet, fi
 - Commit `86818f591dce44230483c9c64daa42ef95964a19` is deployed on Netlify as deployment `6b0cae3fdba4b0a6fba2520c`. The deployment is ready, its 491-file secret scan was clean, both the custom domain and immutable deployment URL return HTTPS 200, and the public mobile audit passed at 375px and 390px. The two password-reset cases initially reported only intentional `net::ERR_ABORTED` navigation cancellations; commit `3d812df` narrows the test harness to ignore that transport-only condition and both cases then passed.
 - The post-release hosted snapshot records seven active standard zones, two assigned and safety-cleared company motorcycles, measured capacity on both motorcycles, 20 configured parcel slots, three active parcel assignments and 17 remaining slots. No controlled E2E identity, order or motorcycle remains. Existing founder test operations were preserved and were not altered by the release audit.
 - The real Maps matrix now resolves 12 representative addresses across all six Ibadan operating clusters and validates seven `TWO_WHEELER` corridors from 1,428 to 24,503 metres. Every sampled address is inside a specific active polygon and the whole-Ibadan fallback, and every sampled corridor is below the current 30 km standard threshold. The customer route review now shows the provider road polyline on one combined mobile map without exposing internal zone labels. Its complete booking journey passed at 375px and 390px, and the deployed browser-key check rendered the actual Google route canvas at both widths without provider errors or database writes.
+- Commit `52a36c8c0468042b6f37d2eee5d8ee56b056ba49` was published as Netlify deployment `6b0cc5d8fbafd1d320e5181e` in 41 seconds after a clean 495-file secret scan. Before the team credit balance was exhausted, its deployed throttled-network journey passed at 375px and 390px through immediate menu response, login navigation, address readiness, route quotation, real Google Maps JavaScript rendering, price display and horizontal-overflow checks. The broader 375px marketing group also passed. A baseline-compatible native disclosure follow-up now passes the same throttled journey, 10/10 normal and JavaScript-disabled mobile navigation checks, TypeScript, full ESLint, 414/414 applicable application tests and the 61-page production build locally; it still requires one final deployment after Netlify service resumes.
 
 ## Verified release evidence — 26 November 2026
 
@@ -59,7 +60,7 @@ This evidence does not make the service production-ready. The physical fleet, fi
 | Fleet readiness | Company-owned motorcycles, physical capacity measurements, safety checks, verified riders, assignments and successful two-bike conflict/capacity tests; plate and descriptive metadata are optional |
 | Commercial approval | Approved active rate card, cost assumptions, profitability floor, service hours, distance thresholds, charges, promotions, rider capacity and escalation procedure |
 | Domain/providers | Custom domain connected; Supabase, Paystack, Google and Resend URLs/restrictions updated and retested |
-| Quality certification | Lighthouse, accessibility, keyboard and constrained Android emulator evidence captured on the final domain; one physical low-end Android field pass and slow-network operational observation remain |
+| Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence captured at 375px and 390px; one physical low-end Android pass on a real mobile network remains |
 
 ## Current recorded operating state — 29 November 2026
 
@@ -161,10 +162,11 @@ If payment state or delivery custody is uncertain, disable the relevant operatio
 
 The remaining actions require provider-plan changes, real-world approval, controlled credentials or identity verification and therefore cannot be fabricated in source control:
 
+- the Netlify team credit balance is exhausted and every hostname currently returns platform-generated HTTP 503 `usage_exceeded`; deployment `6b0cc5d8fbafd1d320e5181e` is ready and clean, but the Team Owner must buy a credit pack or enable auto recharge before the site and final deployed checks can resume;
 - leaked-password protection, intentionally deferred while Dovid Logistics remains on the Supabase Free plan;
 - the hosted sender-pay, mandatory supplemental-charge, receiver-pay and full-refund TEST journeys are complete on the final domain; a genuine provider-generated dispute still requires Paystack dashboard/support simulation because the public API cannot create a dispute;
 - field validation and final founder confirmation of the attributed active service polygons;
 - approved commercial operating configuration;
 - encrypted off-device owner-held storage for the verified logical export, recorded retention/RPO/RTO ownership, and either the runbook-required non-production-project restore or an explicit approval to use the completed isolated full-stack drill as the Free-plan recovery environment;
 - final-domain Paystack TEST acceptance, Resend application-email delivery, Google Maps JavaScript, Places and representative Routes are complete; repeat the provider checks after any credential, restriction, callback or deployment-origin change;
-- a final physical low-end Android handset field pass and slow-network operational observation; the final-domain automated accessibility/Lighthouse audit and constrained Android Chrome 133 browser pass are complete.
+- a final physical low-end Android handset pass on a real mobile network; the final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete.

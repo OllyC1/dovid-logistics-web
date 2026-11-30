@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-body:has(#mobile-site-menu:popover-open) {
+body:has(#mobile-site-navigation[open]) {
   overflow: hidden;
 }
 
