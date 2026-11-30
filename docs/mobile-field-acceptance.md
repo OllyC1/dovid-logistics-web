@@ -106,3 +106,7 @@ Repeat one guest booking and one rider status change while moving between good a
 | Cleanup | Disposable identities and operational records removed; immutable audit and financial history retained |
 
 Record each row as **Pass**, **Fail** or **Not run** with evidence. Any Fail or Not run keeps the production-readiness gate open. A production launch decision also still requires the separate coverage, commercial, backup and provider gates in [production-readiness.md](./production-readiness.md).
+
+## Current execution status — 30 November 2026
+
+The automated, emulated and constrained-browser evidence in [production-readiness.md](./production-readiness.md) is complete, but it is not a substitute for this participant exercise. A fresh Android Debug Bridge check found no attached physical device, and no iPhone/Safari participant device is connected to the development environment. Every row above therefore remains **Not run** for the physical field gate. Do not convert the emulator or Playwright results into a field pass.

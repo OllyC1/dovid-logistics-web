@@ -64,6 +64,8 @@ On 18 November 2026, executable Chrome acceptance at `https://dovid-logistics-pr
 
 On 25 November 2026, the same executable validator passed from the final `https://dovidlogistics.com` origin: Maps JavaScript and its runtime bundle returned HTTP 200 with no authentication, referrer, activation, billing, quota or request-failure signal. Places resolution and `TWO_WHEELER` Routes also passed with 11,664 m / 1,159 s short, 12,358 m / 1,257 s medium, 25,481 m / 2,706 s long and 27,195 m / 2,881 s optimized multi-stop results in provider order `[0, 1]`.
 
+On 30 November 2026, provider validation was repeated after deployment `6b0defe9b81ecc5d997323a7`. Places API (New) resolved all 12 representative locations. Routes API returned the seven expected `TWO_WHEELER` routes: 1,428 m / 192 s, 13,287 m / 1,572 s, 16,874 m / 1,777 s, 23,760 m / 2,166 s, 23,282 m / 2,431 s, 21,289 m / 2,120 s and a 15,645 m / 2,132 s optimized multi-stop route in provider order `[0, 1]`. The final-origin browser validator loaded Maps JavaScript and its runtime bundle with HTTP 200, no detected provider error and no failed provider request.
+
 On 29 November 2026, the provider matrix was expanded to Akobo, Bodija, University of Ibadan, Dugbe, Ring Road, Oluyole Estate, Eleyele, Apata, Ologuneru, Moniya, Alakia and Egbeda. All 12 Places sessions resolved to Ibadan/Oyo addresses. Every resolved point was covered by both a specific active reviewed polygon and the whole-Ibadan fallback. Seven `TWO_WHEELER` road checks returned:
 
 - University of Ibadan to Bodija: 1,428 metres / 194 seconds.
