@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { trackAnalyticsEvent, trackAnalyticsEventOnce } from "@/lib/analytics";
+import { getSafeAnalyticsPagePath, isAnalyticsExcludedPath } from "@/components/analytics/analytics-provider";
 
 describe("consented analytics events", () => {
   beforeEach(() => {
@@ -25,5 +26,26 @@ describe("consented analytics events", () => {
     expect(trackAnalyticsEventOnce("payment_completed", "intent-id", { transaction_id: "intent-id" })).toBe(true);
     expect(trackAnalyticsEventOnce("payment_completed", "intent-id", { transaction_id: "intent-id" })).toBe(false);
     expect(window.gtag).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops personal fields and redacts private route identifiers", () => {
+    expect(trackAnalyticsEvent("quote_requested", {
+      source: "booking",
+      email: "customer@example.com",
+      phone: "+2348000000000",
+      tracking_reference: "PRIVATE-REFERENCE",
+    })).toBe(true);
+    expect(window.gtag).toHaveBeenCalledWith("event", "quote_requested", { source: "booking" });
+    expect(getSafeAnalyticsPagePath("/account/orders/9d30a46d-secret")).toBe("/account/orders/[id]");
+    expect(getSafeAnalyticsPagePath("/guest/orders/private-token")).toBe("/guest/orders/[token]");
+    expect(getSafeAnalyticsPagePath("/track/DOV-PRIVATE-1")).toBe("/track/[reference]");
+  });
+
+  it("excludes private staff workspaces from measurement", () => {
+    expect(isAnalyticsExcludedPath("/admin/operations")).toBe(true);
+    expect(isAnalyticsExcludedPath("/rider/orders/test")).toBe(true);
+    expect(isAnalyticsExcludedPath("/staff/mfa")).toBe(true);
+    expect(isAnalyticsExcludedPath("/account/orders")).toBe(false);
+    expect(isAnalyticsExcludedPath("/book")).toBe(false);
   });
 });

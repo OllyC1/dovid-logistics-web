@@ -34,7 +34,7 @@ export function QuoteEstimator() {
     });
     const body = await response.json();
     setState(response.ok ? { pending: false, amount: body.customerTotalKobo, currency: body.currency } : { pending: false, error: body.error ?? "We could not calculate a price right now." });
-    if (response.ok) trackAnalyticsEvent("quote_received", { source: "pricing", value: body.customerTotalKobo / 100, currency: body.currency });
+    if (response.ok) trackAnalyticsEvent("quote_received", { source: "pricing", value: body.customerTotalKobo / 100, currency: "NGN" });
   }
 
   const ready = pickup.latitude && pickup.longitude && delivery.latitude && delivery.longitude;

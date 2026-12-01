@@ -55,10 +55,6 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    trackAnalyticsEventOnce("booking_started", "current", {}, "session");
-  }, []);
-
-  useEffect(() => {
     const timer = window.setTimeout(() => {
       const saved = localStorage.getItem("dovid-booking-draft");
       const savedStops = localStorage.getItem("dovid-booking-stops");
@@ -193,7 +189,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         return;
       }
       setQuote(body);
-      trackAnalyticsEvent("quote_received", { source: "booking", value: body.customerTotalKobo / 100, currency: body.currency });
+      trackAnalyticsEvent("quote_received", { source: "booking", value: body.customerTotalKobo / 100, currency: "NGN" });
       setMessage(body.message ?? "Great! We can check delivery availability for this route.");
       setStep(nextStep);
     } catch {
@@ -239,7 +235,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) return setMessage(body.error ?? "We could not complete your booking. Please try again.");
-      trackAnalyticsEventOnce("booking_completed", String(body.order_id), { transaction_id: String(body.order_id), value: quote.customerTotalKobo / 100, currency: quote.currency });
+      trackAnalyticsEventOnce("booking_completed", String(body.order_id), { transaction_id: String(body.order_id), value: quote.customerTotalKobo / 100, currency: "NGN" });
       localStorage.removeItem("dovid-booking-draft");
       localStorage.removeItem("dovid-booking-stops");
       if (body.guest_order_url) {

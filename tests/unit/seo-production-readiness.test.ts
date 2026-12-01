@@ -36,6 +36,9 @@ describe("production SEO and integration readiness", () => {
 
   it("accepts missing optional integrations and rejects malformed IDs or non-Google review URLs", () => {
     expect(parseIntegrationsConfig({})).toEqual({});
+    expect(parseIntegrationsConfig({ NEXT_PUBLIC_GOOGLE_REVIEW_URL: "https://g.page/r/CdhsbZ4I1mdUECE/review" })).toEqual({
+      NEXT_PUBLIC_GOOGLE_REVIEW_URL: "https://g.page/r/CdhsbZ4I1mdUECE/review",
+    });
     expect(isApprovedGoogleReviewUrl("https://g.page/r/example/review")).toBe(true);
     expect(isApprovedGoogleReviewUrl("https://search.google.com/local/writereview?placeid=test")).toBe(true);
     expect(isApprovedGoogleReviewUrl(siteConfig.googleMapsUrl)).toBe(false);
@@ -48,11 +51,15 @@ describe("production SEO and integration readiness", () => {
     const accountOrder = readFileSync("src/app/(customer)/account/orders/[id]/page.tsx", "utf8");
     const guestOrder = readFileSync("src/app/guest/orders/[token]/page.tsx", "utf8");
     const email = readFileSync("src/lib/notifications/templates.ts", "utf8");
+    const contact = readFileSync("src/app/contact/page.tsx", "utf8");
     expect(cta).toContain("if (!eligible || !integrationsConfig.NEXT_PUBLIC_GOOGLE_REVIEW_URL) return null");
     expect(accountOrder).toContain('eligible={order.delivery_status === "delivered"}');
     expect(guestOrder).toContain('eligible={order.delivery_status === "delivered"}');
     expect(email).toContain('input.eventType === "package_delivered"');
     expect(email).not.toContain('input.eventType === "delivery_failed" ? integrationsConfig.NEXT_PUBLIC_GOOGLE_REVIEW_URL');
+    expect(contact).toContain("integrationsConfig.NEXT_PUBLIC_GOOGLE_REVIEW_URL");
+    expect(contact).toContain('data-analytics-event="google_review_clicked"');
+    expect(contact).toContain("Leave a Google Review");
   });
 
   it("renders page-specific schema for About, Contact, Services and Ibadan coverage", () => {

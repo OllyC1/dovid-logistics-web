@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/header";
 import { RouteTransitionIndicator } from "@/components/layout/route-transition-indicator";
 import { siteConfig } from "@/config/site";
 import { integrationsConfig } from "@/config/integrations";
-import { createRobotsMetadata, createSiteStructuredData } from "@/lib/seo";
+import { createRobotsMetadata, createSiteStructuredData, isIndexableProductionDeployment } from "@/lib/seo";
 import { AnalyticsProvider } from "@/components/analytics/analytics-provider";
 import "./globals.css";
 
@@ -27,9 +27,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { colorScheme: "light", themeColor: "#0B1F44", width: "device-width", initialScale: 1 };
 
 const structuredData = createSiteStructuredData();
+const productionMeasurementEnabled = isIndexableProductionDeployment();
 const analyticsConfig = {
-  gaMeasurementId: integrationsConfig.NEXT_PUBLIC_GA_MEASUREMENT_ID,
-  adsId: integrationsConfig.NEXT_PUBLIC_GOOGLE_ADS_ID,
+  gaMeasurementId: productionMeasurementEnabled ? integrationsConfig.NEXT_PUBLIC_GA_MEASUREMENT_ID : undefined,
+  adsId: productionMeasurementEnabled ? integrationsConfig.NEXT_PUBLIC_GOOGLE_ADS_ID : undefined,
   conversionLabels: {
     booking_completed: integrationsConfig.NEXT_PUBLIC_GOOGLE_ADS_BOOKING_LABEL,
     payment_completed: integrationsConfig.NEXT_PUBLIC_GOOGLE_ADS_PAYMENT_LABEL,

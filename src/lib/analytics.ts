@@ -1,4 +1,5 @@
 export type AnalyticsEventName =
+  | "page_view"
   | "booking_started"
   | "quote_requested"
   | "quote_received"
@@ -11,6 +12,15 @@ export type AnalyticsEventName =
   | "google_review_clicked";
 
 export type AnalyticsEventParameters = Record<string, string | number | boolean | undefined>;
+
+const allowedAnalyticsParameters = new Set([
+  "currency",
+  "page_location",
+  "page_path",
+  "source",
+  "transaction_id",
+  "value",
+]);
 
 declare global {
   interface Window {
@@ -25,11 +35,12 @@ declare global {
 
 export function trackAnalyticsEvent(name: AnalyticsEventName, parameters: AnalyticsEventParameters = {}) {
   if (typeof window === "undefined" || !window.gtag) return false;
-  window.gtag("event", name, parameters);
+  const safeParameters = Object.fromEntries(Object.entries(parameters).filter(([key]) => allowedAnalyticsParameters.has(key)));
+  window.gtag("event", name, safeParameters);
   const ads = window.__dovidAnalytics;
   const label = ads?.conversionLabels[name];
   if (ads?.adsId && label) {
-    window.gtag("event", "conversion", { ...parameters, send_to: `${ads.adsId}/${label}` });
+    window.gtag("event", "conversion", { ...safeParameters, send_to: `${ads.adsId}/${label}` });
   }
   return true;
 }

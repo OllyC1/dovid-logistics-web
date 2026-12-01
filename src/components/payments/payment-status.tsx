@@ -14,7 +14,7 @@ export function PaymentStatus({ reference }: { reference: string }) {
         if (!response.ok) setState({ pending: false, status: "unverified", error: body.error ?? "We could not confirm this payment yet." });
         else {
           setState({ pending: false, status: body.status, error: "" });
-          if (body.verified && body.conversionId) trackAnalyticsEventOnce("payment_completed", body.conversionId, { transaction_id: body.conversionId, value: body.amountMinor / 100, currency: body.currency });
+          if (body.verified && body.conversionId) trackAnalyticsEventOnce("payment_completed", body.conversionId, { transaction_id: body.conversionId, value: body.amountMinor / 100, currency: "NGN" });
         }
       })
       .catch(() => active && setState({ pending: false, status: "unverified", error: "We could not confirm this payment yet." }));
