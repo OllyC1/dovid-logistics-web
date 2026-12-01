@@ -93,7 +93,7 @@ test("login password visibility works", async ({ page }) => {
 
 test("mobile menu login responds to one real touch tap and closes the drawer", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.locator('summary[aria-label="Site navigation"]').click();
   const menu = page.getByRole("dialog", { name: "Site menu" });
   await expect(menu).toBeVisible();
   const loginLink = menu.locator('a[href="/login"]');
