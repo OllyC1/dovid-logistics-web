@@ -38,6 +38,15 @@ insert into public.staff_memberships(
 );
 update public.profiles set role='rider' where id='67676767-6767-4767-8767-676767676767';
 
+-- Use a transaction-local placeholder rather than relying on the original seed
+-- record, whose plate can legitimately be replaced after physical verification.
+insert into public.fleet_vehicles(
+  id,code,registration_number,operational_status,safety_status
+) values (
+  '67676767-6767-4767-8767-676767676768',
+  'PLACEHOLDER-GUARD-BIKE','PENDING-VALIDATION','offline','cleared'
+);
+
 do $$
 begin
   begin
@@ -50,7 +59,7 @@ begin
         cargo_width_mm=400,
         cargo_height_mm=400,
         capacity_verified_at=now()
-    where registration_number='PENDING-BIKE-01';
+    where id='67676767-6767-4767-8767-676767676768';
     raise exception 'placeholder motorcycle became dispatchable';
   exception when check_violation then
     null;

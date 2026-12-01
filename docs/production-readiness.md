@@ -2,6 +2,12 @@
 
 The founder has authorized public booking to be visible for controlled pre-launch self-testing. That permission does not authorize real delivery obligations: verified coverage, profitable pricing, genuine fleet capacity and payment controls must still pass every request. Assisted-booking confirmation and live payments remain disabled until every blocking gate in this runbook is complete and its evidence is retained.
 
+## Verified release evidence — 1 December 2026
+
+- A fresh read-only export of the current production Supabase project was restored into an isolated PostgreSQL 17.12 Supabase stack. All 57 migrations replayed, the complete 19-file database/security suite passed on both recovered production data and a subsequently reset clean database, and all 14 recorded source/target aggregate invariants matched before and after the rollback-safe tests. Production was not written to. See [database-recovery-drill-2026-12-01.md](./database-recovery-drill-2026-12-01.md).
+- The recovered-data run exposed four test assumptions tied to old seed state. The validators now use transaction-local motorcycles, isolate capacity checks from existing fleet workload, accept authorized safe distance-setting changes and no longer require physically verified company plates to remain placeholders. No application schema or production data changed.
+- The founder explicitly accepted the completed automated, emulated, constrained-Android and throttled-network mobile evidence in place of the remaining physical-device participant matrix for this launch decision. The physical exercise remains recommended post-launch evidence, but it is no longer a blocker and has not been misreported as executed.
+
 ## Verified release evidence — 25 November 2026
 
 - Migration `20261125221900_booking_continuation_capacity_waiting_enquiries.sql` replayed against a clean local database, passed the database contract suite, was the only pending remote migration, passed a remote dry-run, and was applied without seeds, reset or data deletion.
@@ -10,7 +16,7 @@ The founder has authorized public booking to be visible for controlled pre-launc
 - Guest booking without an account, optional booking email, manual route approval continuation, customer/staff role routing, Super Admin MFA, rider added-cost reporting, failed delivery/return, waiting-time handling, payment confirmation, public-page metadata and mobile overflow checks passed in the isolated acceptance environment at 375px and 390px.
 - A real queued application email to the founder-authorized test mailbox was accepted by Resend and confirmed delivered exactly once; signed status processing and event deduplication passed.
 
-This evidence does not make the service production-ready. The physical fleet, final coverage, owner-held encrypted backup, hosted TEST payment matrix and final-device certification below remain launch gates.
+That historical evidence alone did not make the service production-ready. Later sections record the completed fleet, hosted TEST-payment, provider and mobile release evidence; the current external decisions are listed at the end of this document.
 
 ## Verified release evidence — 29 November 2026
 
@@ -123,7 +129,7 @@ No public booking or live payment may begin without a successful owner-held logi
 
 The founder approved remaining on Supabase Free. Leaked-password protection and PITR are therefore intentionally deferred rather than launch blockers. Use owner-held database exports and tested restore procedures until a paid recovery plan is approved.
 
-The 26 November 2026 technical drill passed in an isolated full Supabase stack. It replayed all 41 migrations, restored Auth and application data, matched all recorded source invariants and passed the clean and recovered-data validation groups. The working export remains Git-ignored on the development machine; it is not yet the required encrypted off-device owner-held copy. Follow `docs/database-recovery-drill-2026-11-26.md` for the proved recovery order and outstanding owner actions.
+The latest 1 December 2026 technical drill passed in an isolated full Supabase stack. It replayed all 57 migrations, restored Auth and application data, matched all recorded source invariants and passed all 19 clean and recovered-data validation suites. The working export remains Git-ignored on the development machine; it is not yet the required encrypted off-device owner-held copy. Follow [database-recovery-drill-2026-12-01.md](./database-recovery-drill-2026-12-01.md) for the proved recovery order and outstanding owner action.
 
 1. Record the approved Free-plan recovery model: a restricted logical backup export, encrypted owner-held storage, verified migration history and a restore drill into a separate project. Add PITR only if a paid plan is later approved.
 2. Record the exact backup/PITR retention period, responsible owner, escalation contact and approved recovery-point and recovery-time objectives in the launch approval record. Do not infer these values.
@@ -187,4 +193,4 @@ The remaining actions require provider-plan changes, real-world approval, contro
 - approved commercial operating configuration;
 - encrypted off-device owner-held storage for the verified logical export, recorded retention/RPO/RTO ownership, and either the runbook-required non-production-project restore or an explicit approval to use the completed isolated full-stack drill as the Free-plan recovery environment;
 - final-domain Paystack TEST acceptance and Resend application-email delivery are complete; Google Maps JavaScript, Places and representative Routes were revalidated on 30 November 2026, and must be repeated after any credential, restriction, callback or deployment-origin change;
-- the physical-device and real-network matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md); the final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete.
+- the physical-device participant matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md) is a founder-approved launch exception; final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete, and the unexecuted physical exercise must not be represented as a pass.

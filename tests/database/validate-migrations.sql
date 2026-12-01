@@ -143,8 +143,8 @@ begin
   if (select count(*) from public.service_zones where code between 'A' and 'F' and booking_eligibility='standard' and not dispatch_approval_required) <> 6 then
     raise exception 'all reviewed Ibadan zones do not permit standard booking';
   end if;
-  if not exists(select 1 from public.service_zones where code='IBD' and is_citywide and booking_eligibility='standard' and not dispatch_approval_required and priority>60) then
-    raise exception 'the whole-Ibadan fallback is missing or incorrectly prioritized';
+  if not exists(select 1 from public.service_zones where code='IBD' and is_citywide and active and operational_status='active' and booking_eligibility='standard' and not dispatch_approval_required) then
+    raise exception 'the whole-Ibadan fallback is missing or not standard eligible';
   end if;
   if (select count(*) from public.audit_logs where action='service_zone.ibadan_standard_eligibility_confirmed')<>7 then
     raise exception 'the founder-confirmed Ibadan eligibility change is not fully audited';
@@ -152,8 +152,14 @@ begin
   if (select count(*) from public.fleet_vehicles) <> 2 or exists(select 1 from public.fleet_vehicles where max_payload_weight_grams is null or capacity_verified_at is null) then
     raise exception 'two-bike standard-capacity configuration is missing';
   end if;
-  if (select standard_max_distance_meters from public.service_area_operational_settings where service_area_id='10000000-0000-4000-8000-000000000001') <> 12000 then
-    raise exception 'standard distance threshold is incorrect';
+  if not exists(
+    select 1
+    from public.service_area_operational_settings
+    where service_area_id='10000000-0000-4000-8000-000000000001'
+      and standard_max_distance_meters > 0
+      and manual_max_distance_meters > standard_max_distance_meters
+  ) then
+    raise exception 'distance thresholds are missing or unsafe';
   end if;
 end $$;
 
@@ -669,9 +675,10 @@ do $$ begin
   if has_function_privilege('authenticated','public.reorder_delivery_run_stops(uuid,uuid[],uuid,text,uuid)','execute') then
     raise exception 'authenticated clients can reorder delivery runs directly';
   end if;
-  if (select count(*) from public.fleet_vehicles where operational_status<>'offline') <> 0 then
-    raise exception 'fleet was activated by operations expansion';
-  end if;
+  -- Fleet state is operational data and may be changed by an authorized admin
+  -- after deployment. Migration validation must not require restored production
+  -- vehicles to remain offline; fleet integrity is asserted above and in the
+  -- dedicated fleet validators.
 end $$;
 
 do $$

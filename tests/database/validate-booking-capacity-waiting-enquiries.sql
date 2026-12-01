@@ -107,6 +107,13 @@ begin
   set max_active_assignments_per_rider=10,waiting_free_minutes=10,waiting_fee_per_minute_kobo=5000
   where service_area_id=area_id;
 
+  -- Recovered-data validation may include other dispatch-ready motorcycles.
+  -- Keep the capacity assertion scoped to this transaction's fixture bike;
+  -- rollback restores every pre-existing fleet record unchanged.
+  update public.fleet_vehicles
+  set operational_status='offline'
+  where id <> test_vehicle_id;
+
   insert into public.fleet_vehicles(
     id,code,registration_number,registration_verified_at,registration_verified_by,
     registration_verification_method,registration_verification_reference,manufacturer,model,model_year,
