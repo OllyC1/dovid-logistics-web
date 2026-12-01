@@ -68,7 +68,7 @@ test("fresh acceptance configures consent before GA4 and transmits one page view
   const commandNames = commands.map(([command]) => command);
   expect(commandNames.indexOf("consent")).toBeLessThan(commandNames.indexOf("js"));
   expect(commandNames.indexOf("js")).toBeLessThan(commandNames.indexOf("config"));
-  expect(commandNames.indexOf("config")).toBeLessThan(commandNames.indexOf("event"));
+  expect(commandNames.indexOf("event")).toBe(-1);
   expect(commands).toContainEqual(["consent", "update", {
     analytics_storage: "granted",
     ad_storage: "denied",
@@ -90,6 +90,10 @@ test("fresh acceptance configures consent before GA4 and transmits one page view
   await expect.poll(() => pageViewRequests(traffic).length, { timeout: 20_000 }).toBe(2);
   await page.waitForTimeout(1_000);
   expect(pageViewRequests(traffic)).toHaveLength(2);
+  const navigationCommands = await dataLayerCommands(page);
+  expect(navigationCommands.findIndex(([command]) => command === "config")).toBeLessThan(
+    navigationCommands.findIndex(([command]) => command === "event"),
+  );
   const report = reportPageViewTraffic(traffic);
   expect(report.map(({ measurementId }) => measurementId)).toEqual(["G-3W49WMVR02", "G-3W49WMVR02"]);
   expect(report.map(({ status }) => status)).toEqual([204, 204]);
