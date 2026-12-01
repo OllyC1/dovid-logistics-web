@@ -12,6 +12,7 @@ describe("UnsupportedBrowserNotice", () => {
     const { container } = render(<UnsupportedBrowserNotice />);
 
     expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent("Please update your browser");
+    expect(screen.queryByRole("heading", { name: "Please update your browser", hidden: true })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Update Chrome on Android", hidden: true })).toHaveAttribute(
       "href",
       "https://play.google.com/store/apps/details?id=com.android.chrome",
@@ -33,5 +34,6 @@ describe("UnsupportedBrowserNotice", () => {
     expect(css).toContain("left: 0");
     expect(css).not.toContain("inset: 0");
     expect(css).toContain("min-height: 52px");
+    expect(css).toContain(".browser-support-title");
   });
 });

@@ -8,7 +8,7 @@ export default function Loading() {
     >
       <div className="grid gap-3">
         <span className="h-3 w-24 rounded-full bg-orange/30 motion-safe:animate-pulse" aria-hidden="true" />
-        <h1 className="text-2xl font-extrabold text-navy sm:text-3xl">Loading your page…</h1>
+        <p className="text-2xl font-extrabold text-navy sm:text-3xl">Loading your page…</p>
         <p className="max-w-xl text-sm leading-6 text-slate sm:text-base">
           Please wait a moment. Your request is being prepared.
         </p>

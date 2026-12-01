@@ -69,7 +69,7 @@ const unsupportedBrowserCss = `
     background: #ffffff;
     box-shadow: 0 18px 50px rgba(11, 31, 68, 0.14);
   }
-  #unsupported-browser-notice h1 { margin: 0; font-size: 28px; line-height: 1.15; }
+  #unsupported-browser-notice .browser-support-title { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
   #unsupported-browser-notice p { margin: 16px 0 0; font-size: 18px; line-height: 1.55; }
   #unsupported-browser-notice .browser-support-actions { display: grid; gap: 12px; margin-top: 24px; }
   #unsupported-browser-notice a {
@@ -95,7 +95,7 @@ export function UnsupportedBrowserNotice() {
     <style dangerouslySetInnerHTML={{ __html: unsupportedBrowserCss }} />
     <aside id="unsupported-browser-notice" role="alert" aria-label="Browser update required">
       <div className="browser-support-card">
-        <h1>Please update your browser</h1>
+        <p className="browser-support-title">Please update your browser</p>
         <p>This browser is too old to use booking and payment safely. Update it from your phone&apos;s app store, then return to Dovid Logistics.</p>
         <p>If you need help, call or WhatsApp us on {siteConfig.support.phone}.</p>
         <div className="browser-support-actions">

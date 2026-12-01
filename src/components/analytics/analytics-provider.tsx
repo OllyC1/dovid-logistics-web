@@ -71,13 +71,16 @@ export function AnalyticsProvider({ config }: { config: AnalyticsConfiguration }
     const timer = window.setTimeout(() => {
       const saved = window.localStorage.getItem(consentKey);
       const savedConsent = saved === "granted" || saved === "denied" ? saved : null;
-      if (savedConsent) updateGoogleConsent(savedConsent);
+      if (savedConsent) {
+        updateGoogleConsent(savedConsent);
+        if (savedConsent === "granted") initialiseAnalytics(config);
+      }
       setConsent(savedConsent);
     }, 0);
     const openPreferences = () => setConsent(null);
     window.addEventListener("dovid:open-cookie-preferences", openPreferences);
     return () => { window.clearTimeout(timer); window.removeEventListener("dovid:open-cookie-preferences", openPreferences); };
-  }, [enabled]);
+  }, [config, enabled]);
 
   useEffect(() => {
     if (!enabled || excluded || consent !== "granted" || !measurementReady) return;
@@ -104,13 +107,12 @@ export function AnalyticsProvider({ config }: { config: AnalyticsConfiguration }
 
   function choose(value: "granted" | "denied") {
     updateGoogleConsent(value);
+    if (value === "granted") initialiseAnalytics(config);
     window.localStorage.setItem(consentKey, value);
     setConsent(value);
     if (value === "denied") {
       lastPageView.current = null;
       setMeasurementReady(false);
-    } else if (window.__dovidAnalytics?.initialized) {
-      setMeasurementReady(true);
     }
   }
 

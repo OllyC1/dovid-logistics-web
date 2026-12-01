@@ -13,7 +13,8 @@ describe("application recovery states", () => {
   it("shows an immediate accessible loading state", () => {
     render(<Loading />);
     expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("heading", { name: "Loading your page…" })).toBeVisible();
+    expect(screen.getByText("Loading your page…")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Loading your page…" })).not.toBeInTheDocument();
   });
 
   it("lets a customer retry an unexpected route failure", () => {
