@@ -1,17 +1,19 @@
 # Launch commercial approval
 
-This record turns the remaining pricing decision into an explicit founder review. It does not change live quotes. Prepare a draft in **Super Admin → Cost configuration**, review the difference in **Pricing history**, and activate it only after the values below are approved.
+This record captures the founder-authorized commercial configuration now used by quotes. Future changes must still be prepared in **Super Admin → Cost configuration**, reviewed in **Pricing history**, and explicitly activated.
 
-## Current hosted position — 30 November 2026
+## Current hosted position — 1 December 2026
 
-- The active standard rate card is non-provisional and starts at ₦1,800 for up to 3 km, rising through the recorded distance bands.
-- The active cost configuration records a **0% target operating margin**.
-- Online and bank-transfer payment costs are both recorded as **0% + ₦0**.
-- Expected failed-delivery cost is ₦0 with a planning note that measured data is still pending.
+- Commercial configuration version 3 is active and attributed to the verified founder Super Admin.
+- The active standard rate card remains non-provisional and starts at ₦1,800 for up to 3 km, rising through the same seven recorded distance bands.
+- The active cost configuration records a **20% target operating margin**.
+- Online and bank-transfer checkout both record the current Paystack Nigeria local fee: **1.5% + ₦100**, with the fixed fee waived below ₦2,500 and the total provider fee capped at ₦2,000.
+- Dovid absorbs that provider cost inside the profitability floor; the Paystack dashboard must not separately pass the same fee to the customer.
+- Expected failed-delivery cost remains ₦0 under an explicit controlled-launch exception, not a planning placeholder. Review it after 20 failed attempts or by 1 January 2027, whichever occurs first.
 - Return delivery is charged separately; route-specific launch expense is currently recorded as ₦0.
-- Live Paystack remains disabled, so these gaps have not caused a real settlement loss. They must be resolved before live payments.
+- Tax treatment remains `none` at 0%; software did not infer an accounting position. Live Paystack remains disabled pending the separate activation decision.
 
-An active rate card is not, by itself, commercial approval. The Super Admin launch panel now reports these assumptions as actions required rather than describing pricing as ready.
+The commercial readiness check now has no software action outstanding. The change was dry-run in a rolled-back transaction, then applied atomically with one active configuration, one active standard card, seven copied bands and immutable creation, activation and commercial-approval audit events.
 
 ## Provider-cost evidence
 
@@ -22,16 +24,16 @@ Paystack's current Nigeria pricing page records local transactions at **1.5% + �
 
 The pricing engine can represent the percentage, fixed fee, waiver threshold and fee cap independently for online and bank-transfer checkout. Provider pricing must be rechecked before activation and again before enabling live mode.
 
-## Decisions required
+## Recorded decisions
 
-| Decision | Current record | Founder approval required |
+| Decision | Active record | Control |
 | --- | --- | --- |
-| Target operating margin | 0 basis points | Approve a positive target, or record a time-limited and reasoned launch exception |
-| Online payment fee | 0% + ₦0 | Confirm who bears the provider fee and record the reviewed percentage, fixed fee, waiver and cap |
-| Bank-transfer checkout fee | 0% + ₦0 | Confirm the applicable Paystack channel pricing and record the same four fields |
-| Failed-delivery allowance | ₦0 planning placeholder | Approve a measured allowance or an explicit temporary launch value and review date |
-| Tax treatment | None / 0% | Confirm with the company's accountant; do not infer a tax position from software defaults |
-| Rate-card bands | Active | Confirm the customer prices after the reviewed costs and margin are applied |
+| Target operating margin | 2,000 basis points | Included in every profitability-floor calculation |
+| Online payment fee | 1.5% + ₦100; waiver below ₦2,500; ₦2,000 cap | Dovid absorbs it in the floor; do not also enable dashboard fee pass-through |
+| Bank-transfer checkout fee | 1.5% + ₦100; waiver below ₦2,500; ₦2,000 cap | Same Paystack local-channel rule and fee-bearer decision |
+| Failed-delivery allowance | ₦0 explicit controlled-launch exception | Revisit after 20 failed attempts or by 1 January 2027 |
+| Tax treatment | None / 0% | Preserved unchanged; external accounting confirmation is still required before treating it as tax advice |
+| Rate-card bands | Active, non-provisional, seven bands | Customer bands unchanged; the profitability floor may raise an unsafe band price |
 | Promotions below the floor | Inactive codes exist | Keep Super-Admin-only; approve each exception reason and exposure limit before activation |
 
 ## Mobile review workflow
@@ -44,6 +46,6 @@ The pricing engine can represent the percentage, fixed fee, waiver threshold and
 6. Activate only the approved version. Historic quotes and orders remain bound to their original versions.
 7. Repeat Paystack TEST sender, receiver and supplemental payment journeys on the activated version.
 
-Do not enable live Paystack until the Super Admin launch panel reports commercial pricing ready and the provider, field-device, coverage and recovery gates in [production-readiness.md](./production-readiness.md) are complete.
+Do not enable live Paystack until the separate provider activation, recovery-custody and accounting checks in [production-readiness.md](./production-readiness.md) are complete.
 
 Live checkout also enforces this rule server-side. When `ENABLE_LIVE_PAYMENTS=true`, both main and supplemental payment-intent reservation query the effective active cost configuration before reading or writing any payment intent. Missing or incomplete assumptions pause checkout with a temporary-unavailability response. Paystack TEST checkout remains available while live mode is disabled so controlled acceptance can continue.

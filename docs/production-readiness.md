@@ -7,6 +7,8 @@ The founder has authorized public booking to be visible for controlled pre-launc
 - A fresh read-only export of the current production Supabase project was restored into an isolated PostgreSQL 17.12 Supabase stack. All 57 migrations replayed, the complete 19-file database/security suite passed on both recovered production data and a subsequently reset clean database, and all 14 recorded source/target aggregate invariants matched before and after the rollback-safe tests. Production was not written to. See [database-recovery-drill-2026-12-01.md](./database-recovery-drill-2026-12-01.md).
 - The recovered-data run exposed four test assumptions tied to old seed state. The validators now use transaction-local motorcycles, isolate capacity checks from existing fleet workload, accept authorized safe distance-setting changes and no longer require physically verified company plates to remain placeholders. No application schema or production data changed.
 - The founder explicitly accepted the completed automated, emulated, constrained-Android and throttled-network mobile evidence in place of the remaining physical-device participant matrix for this launch decision. The physical exercise remains recommended post-launch evidence, but it is no longer a blocker and has not been misreported as executed.
+- Commercial configuration version 3 was dry-run and then activated atomically under the verified founder Super Admin. It restores the 20% target margin, records Paystack's current Nigeria local checkout fee on both payment rails (1.5% + ₦100, fixed-fee waiver below ₦2,500, ₦2,000 cap), retains the seven approved customer bands and replaces the failed-delivery planning placeholder with a time-limited zero-cost launch exception. Live Paystack remains disabled.
+- The hosted launch snapshot now records one active commercial version, one active non-provisional standard rate card, seven active standard-eligible zones, two dispatch-ready company motorcycles, 20 configured parcel slots, 72/72 public tables protected by RLS and zero live-provider payment intents. Netlify production flags keep public booking enabled and live payments disabled.
 
 ## Verified release evidence — 25 November 2026
 
@@ -78,21 +80,21 @@ That historical evidence alone did not make the service production-ready. Later 
 | Gate | Completion evidence |
 | --- | --- |
 | Supabase password security | Strong password policy and recent-authentication controls verified; leaked-password protection is deferred under the founder-approved Free-plan decision and is not a launch blocker |
-| Recoverability | Technical logical-export and isolated full-stack restore drill passed; encrypted off-device owner-held storage, retention/RPO/RTO approval and the runbook-required non-production-project restore or explicit Free-plan exception remain |
+| Recoverability | Fresh logical export, 57-migration replay and all 19 clean/recovered database-security suites passed; encrypted off-device custody and retention/RPO/RTO ownership remain an external owner action |
 | Hosted role acceptance | Current release tested at 375px and 390px with disposable Customer, Admin, Rider and Super Admin accounts; no provisioner left enabled |
 | Paystack TEST | Current release tested for guest sender-pay, authenticated sender-pay, receiver-pay, waiting and redelivery charges, duplicate webhook replay, handover blocking and clearance, refunds and disputes |
-| Service coverage | All six reviewed clusters and the whole-Ibadan fallback are active and standard eligible; final road/address edge checks and founder confirmation of the recorded boundary sources remain |
+| Service coverage | Founder-authorized Zones A–F and the whole-Ibadan routing fallback are active and standard eligible; 12 representative addresses and seven provider-routed corridors across Ibadan passed |
 | Fleet readiness | Company-owned motorcycles, physical capacity measurements, safety checks, verified riders, assignments and successful two-bike conflict/capacity tests; plate and descriptive metadata are optional |
-| Commercial approval | Approve the active rate card, provider costs, margin, failed-delivery allowance, tax treatment and remaining assumptions using [launch-commercial-approval.md](./launch-commercial-approval.md); the Admin panel must report no commercial action outstanding |
+| Commercial approval | Version 3 is active and audited with 20% margin, current Paystack local fees and a dated failed-delivery exception; customer bands are unchanged and the readiness check has no software action outstanding |
 | Domain/providers | Custom domain connected; Supabase, Paystack, Google and Resend URLs/restrictions updated and retested |
-| Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence captured at 375px and 390px; the physical-device and real-network matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md) remains |
+| Quality certification | Lighthouse, accessibility, keyboard, constrained Android and deployed throttled-network evidence passed at 375px and 390px; the unexecuted physical participant exercise is a documented founder-approved launch exception |
 
-## Current recorded operating state — 29 November 2026
+## Current recorded operating state — 1 December 2026
 
 The following is a read-only snapshot of the hosted Supabase records. It is evidence of what the software currently records, not a substitute for founder field verification or physical inspection.
 
-- Coverage: Zones A–F and the whole-Ibadan fallback zone are recorded as active, approved and standard eligible. Specific reviewed zones are evaluated before the citywide fallback. The fallback covers the intended Ibadan service area without replacing distance, hours, capacity, package, profitability or payment checks. Boundary-source records exist, but road-by-road and address-edge field confirmation remains outstanding.
-- Commercial pricing: one active, non-provisional rate card is recorded. Every quote still passes the profitability controls; final founder approval of the operating assumptions remains outstanding.
+- Coverage: Zones A–F and the whole-Ibadan fallback zone are recorded as active, approved and standard eligible. Specific reviewed zones are evaluated before the citywide fallback. The fallback covers the intended Ibadan service area without replacing distance, hours, capacity, package, profitability or payment checks. Provider validation passed for 12 representative addresses and seven road corridors; real edge reports remain an ongoing monitoring input.
+- Commercial pricing: version 3 and one linked non-provisional standard rate card are active. The seven customer bands are unchanged, while the profitability floor now includes the 20% target margin and recorded Paystack local checkout costs. The failed-delivery zero allowance has a 1 January 2027 or 20-failure review trigger.
 - Fleet: `IB-BIKE-01` and `IB-BIKE-02` are company-owned motorcycles confirmed by the founder. Both are safety-cleared, assigned to active named riders and backed by verified carrying-capacity measurements. The 29 November snapshot recorded 20 configured parcel slots, three active assignments and 17 remaining slots. Plate, make, model, model year and registration-review notes remain optional company records rather than dispatch gates.
 - People and capacity: the configured rider limit is ten active parcels. Actual acceptance still uses the lower of motorcycle and rider limits, counts active assignments, requires an active named rider, safety clearance and verified measured carrying capacity, and serializes assignment to prevent conflicts.
 - Scheduling: handover allowance, end-of-day allowance, maximum continuous riding time and minimum break duration are optional guidance. Unset values do not invent extra time or silently block a rider from taking a safe break during active work; verified route duration, service hours, capacity and operational safety remain enforced.
@@ -183,14 +185,14 @@ If payment state or delivery custody is uncertain, disable the relevant operatio
 7. Add zones only after founder approval and repeated checks.
 8. Enable live Paystack only after separate explicit authorization, credential review, refund/dispute ownership and financial reconciliation sign-off.
 
-## Current external blockers
+## Current external activation controls
 
-The remaining actions require provider-plan changes, real-world approval, controlled credentials or identity verification and therefore cannot be fabricated in source control:
+Application engineering and commercial configuration are complete for the controlled launch candidate. The remaining items are owner/provider controls; none should be represented as completed in source control:
 
 - leaked-password protection, intentionally deferred while Dovid Logistics remains on the Supabase Free plan;
-- the hosted sender-pay, mandatory supplemental-charge, receiver-pay and full-refund TEST journeys are complete on the final domain; a genuine provider-generated dispute still requires Paystack dashboard/support simulation because the public API cannot create a dispute;
-- field validation and final founder confirmation of the attributed active service polygons;
-- approved commercial operating configuration;
+- the hosted sender-pay, mandatory supplemental-charge, receiver-pay and full-refund TEST journeys are complete on the final domain; the software dispute path is tested, while a genuine provider-generated dispute can only be initiated through Paystack dashboard/support;
+- current coverage is founder-authorized for Ibadan routing and provider-validated across representative routes; continue monitoring real address-edge reports rather than claiming artificial polygon precision;
+- commercial configuration is active and audited; the external accountant must confirm the recorded `none`/0% tax treatment, and Paystack dashboard fee pass-through must remain off to prevent double charging;
 - encrypted off-device owner-held storage for the verified logical export, recorded retention/RPO/RTO ownership, and either the runbook-required non-production-project restore or an explicit approval to use the completed isolated full-stack drill as the Free-plan recovery environment;
 - final-domain Paystack TEST acceptance and Resend application-email delivery are complete; Google Maps JavaScript, Places and representative Routes were revalidated on 30 November 2026, and must be repeated after any credential, restriction, callback or deployment-origin change;
 - the physical-device participant matrix in [mobile-field-acceptance.md](./mobile-field-acceptance.md) is a founder-approved launch exception; final-domain automated accessibility/Lighthouse, constrained Android Chrome 133 and deployed throttled-network checks are complete, and the unexecuted physical exercise must not be represented as a pass.
