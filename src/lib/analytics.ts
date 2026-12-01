@@ -30,6 +30,7 @@ declare global {
       adsId?: string;
       conversionLabels: Partial<Record<AnalyticsEventName, string>>;
       initialized: boolean;
+      initialPagePath?: string;
     };
     __dovidAnalyticsConsent?: "granted" | "denied";
   }

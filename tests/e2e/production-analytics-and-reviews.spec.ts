@@ -23,14 +23,14 @@ test("GA4 waits for consent and records one page view per client navigation", as
   await expect.poll(async () => page.evaluate(() => {
     const entries = (window.dataLayer ?? []).map((entry) => Array.isArray(entry) ? entry : Array.from(entry as ArrayLike<unknown>));
     return entries.filter(([command, event]) => command === "event" && event === "page_view").length;
-  })).toBe(1);
+  })).toBe(0);
 
   await page.locator("footer").getByRole("link", { name: "Motorcycle dispatch", exact: true }).click();
   await expect(page).toHaveURL(/\/services#dispatch$/);
   await expect.poll(async () => page.evaluate(() => {
     const entries = (window.dataLayer ?? []).map((entry) => Array.isArray(entry) ? entry : Array.from(entry as ArrayLike<unknown>));
     return entries.filter(([command, event]) => command === "event" && event === "page_view").length;
-  })).toBe(2);
+  })).toBe(1);
 });
 
 test("Contact publishes the confirmed Google review destination securely", async ({ page }) => {

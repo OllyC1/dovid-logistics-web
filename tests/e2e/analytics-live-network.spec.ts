@@ -78,6 +78,8 @@ test("fresh acceptance configures consent before GA4 and transmits one page view
   expect(commands).toContainEqual(["config", "G-3W49WMVR02", {
     anonymize_ip: true,
     allow_google_signals: false,
+    page_location: "https://dovidlogistics.com/",
+    page_path: "/",
     send_page_view: false,
   }]);
   await expect.poll(() => traffic.responses.filter(({ url }) => collectionPattern.test(url)).map(({ status }) => status), { timeout: 20_000 }).toContain(204);
@@ -114,7 +116,11 @@ test("withdrawing consent blocks subsequent navigation measurement", async ({ pa
   await page.getByRole("button", { name: "Allow analytics" }).click();
   await expect.poll(() => pageViewRequests(traffic).length, { timeout: 20_000 }).toBe(1);
   await page.getByRole("button", { name: "Cookie settings" }).click();
-  await page.getByRole("button", { name: "Decline" }).click();
+  await Promise.all([
+    page.waitForEvent("framenavigated"),
+    page.getByRole("button", { name: "Decline" }).click(),
+  ]);
+  await page.waitForLoadState("load");
   const collectionCountAfterWithdrawal = traffic.requests.filter((url) => collectionPattern.test(url)).length;
   await page.locator("footer").getByRole("link", { name: "Motorcycle dispatch", exact: true }).click();
   await expect(page).toHaveURL(/\/services#dispatch$/);

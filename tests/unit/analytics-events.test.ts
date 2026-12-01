@@ -8,6 +8,7 @@ describe("consented analytics events", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
     window.gtag = vi.fn();
     window.__dovidAnalyticsConsent = "granted";
     window.__dovidAnalytics = { adsId: "AW-123456", conversionLabels: { payment_completed: "paid_label" }, initialized: true };
@@ -37,7 +38,7 @@ describe("consented analytics events", () => {
     expect(Array.isArray(window.dataLayer?.[0])).toBe(false);
     expect(commands[0]).toEqual(["consent", "update", { analytics_storage: "granted", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" }]);
     expect(commands.filter(([command]) => command === "js")).toHaveLength(1);
-    expect(commands.filter(([command]) => command === "config")).toEqual([["config", "G-3W49WMVR02", { anonymize_ip: true, allow_google_signals: false, send_page_view: false }]]);
+    expect(commands.filter(([command]) => command === "config")).toEqual([["config", "G-3W49WMVR02", { anonymize_ip: true, allow_google_signals: false, page_location: `${window.location.origin}/`, page_path: "/", send_page_view: false }]]);
   });
 
   it("blocks subsequent business events immediately after consent withdrawal", () => {
@@ -45,6 +46,24 @@ describe("consented analytics events", () => {
     expect(trackAnalyticsEvent("quote_requested", { source: "booking" })).toBe(false);
     expect(window.gtag).toHaveBeenCalledWith("consent", "update", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
     expect(window.gtag).toHaveBeenCalledTimes(1);
+  });
+
+  it("sanitizes private references before configuring the automatic initial page view", () => {
+    window.history.replaceState(null, "", "/track/TRK-PRIVATE-123?payment=secret");
+    window.dataLayer = [];
+    window.gtag = undefined;
+    window.__dovidAnalytics = undefined;
+    initialiseAnalytics({ gaMeasurementId: "G-3W49WMVR02", conversionLabels: {} });
+    const config = Array.from(window.dataLayer?.[1] as ArrayLike<unknown>);
+    expect(config).toEqual(["config", "G-3W49WMVR02", {
+      anonymize_ip: true,
+      allow_google_signals: false,
+      page_location: `${window.location.origin}/track/[reference]`,
+      page_path: "/track/[reference]",
+      send_page_view: false,
+    }]);
+    expect(JSON.stringify(config)).not.toContain("TRK-PRIVATE-123");
+    expect(JSON.stringify(config)).not.toContain("payment=secret");
   });
 
   it("emits GA events and configured Ads conversions without personal fields", () => {
