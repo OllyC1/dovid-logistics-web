@@ -57,6 +57,20 @@ The first isolated load identified an important runbook detail: managed Auth seq
 
 Four validators were made independent of restored operational data. They now create transaction-local fleet fixtures, isolate capacity assertions from other real motorcycles, validate safe editable distance relationships instead of obsolete default values, and do not assume verified company plates remain placeholders. These are test-only changes and every fixture is rolled back.
 
-## Recovery ownership still required
+## Private off-device custody
 
-The application is technically recoverable from the fresh export. An owner must still place a verified copy in approved encrypted off-device storage and record its retention, recovery-point objective, recovery-time objective and key custodian. This local working copy is not a substitute for that custody decision.
+On 1 December 2026, after the founder explicitly authorized a private upload, the verified export was packaged with its manifest and placed in the founder's private OneDrive under `Dovid Logistics/Private Backups/Supabase/2026-12-01/`. The archive was not shared.
+
+| Evidence | Result |
+| --- | --- |
+| Archive | `dovid-supabase-qbsiddpzkcielqvruqgj-20261201T0006Z.zip` |
+| Bytes | 161,506 |
+| Archive SHA-256 | `D3A39ACC02842C11FC1449C2CBC785DECCEC30519798115E076A4A3617411850` |
+| Expected entries | 4/4 present |
+| Dump integrity | All three extracted-entry SHA-256 values matched the verified source export |
+| OneDrive state | OneDrive-managed file, client running, no pending/error state exposed, available on the device |
+| Sharing state | `Not shared` |
+
+Microsoft documents that OneDrive data is encrypted in transit and at rest, and that files remain private until shared. The custody check relied on the private synchronized folder and Windows OneDrive status; no database contents, credentials or signatures were printed. See [Data encryption in OneDrive and SharePoint](https://learn.microsoft.com/purview/data-encryption-in-odb-and-spo) and [Share OneDrive files and folders](https://support.microsoft.com/en-us/onedrive/share-files-and-folders-in-microsoft-onedrive).
+
+The application is technically recoverable and the verified export now has private off-device custody. The founder must still approve and record the retention period, recovery-point objective, recovery-time objective and named recovery custodian; these business values were not inferred from the upload authorization. The Git-ignored local working copy remains sensitive and is not the custody record.
