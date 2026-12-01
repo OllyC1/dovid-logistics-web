@@ -1,0 +1,19 @@
+{
+  "endpoint": "https://api.indexnow.org/indexnow",
+  "origin": "https://dovidlogistics.com",
+  "key": "1abc56e3bae2cac69c93d7568b2d0536cee130e47047c18c1ecc80518c88e0fa",
+  "publicPaths": [
+    "/",
+    "/services",
+    "/how-it-works",
+    "/pricing",
+    "/business",
+    "/about",
+    "/contact",
+    "/faq",
+    "/locations/ibadan",
+    "/privacy",
+    "/terms",
+    "/cookies"
+  ]
+}

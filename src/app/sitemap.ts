@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import indexNowConfig from "@/config/indexnow.json";
 import { siteConfig } from "@/config/site";
 
-export const indexablePublicPaths = ["/", "/services", "/how-it-works", "/pricing", "/business", "/about", "/contact", "/faq", "/locations/ibadan", "/privacy", "/terms", "/cookies"] as const;
+export const indexablePublicPaths = indexNowConfig.publicPaths;
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return indexablePublicPaths.map((path) => ({

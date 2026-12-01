@@ -24,6 +24,8 @@ describe("production SEO and integration readiness", () => {
     expect(indexablePublicPaths).not.toContain("/track");
     expect(indexablePublicPaths.some((path) => path.startsWith("/account") || path.startsWith("/admin") || path.startsWith("/rider") || path.startsWith("/pay"))).toBe(false);
     expect(sitemap().every((entry) => !("lastModified" in entry))).toBe(true);
+    const indexNow = JSON.parse(readFileSync("src/config/indexnow.json", "utf8"));
+    expect(indexNow.publicPaths).toEqual(indexablePublicPaths);
   });
 
   it("keeps one business entity and adds accurate page, breadcrumb and service schema", () => {

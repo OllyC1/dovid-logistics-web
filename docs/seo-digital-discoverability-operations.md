@@ -14,7 +14,7 @@ This runbook is the post-launch operating guide for Dovid Logistics. The website
 | Google Search Console | Blocked by external account/DNS access | Code supports optional HTML verification; DNS domain verification is preferred. |
 | Bing Webmaster Tools | Blocked by external account/DNS access | Code supports an optional verification token. |
 | Production deployment and live verification | Not performed | Requires deployment authorization. |
-| IndexNow | Not applicable currently | Marketing pages change infrequently; sitemap submission is simpler and sufficient. |
+| IndexNow | Implemented | The persistent root key and production-only post-deploy notifier use the sitemap allowlist and Git changes. |
 
 ## Configuration
 
@@ -54,7 +54,19 @@ The review URL validator accepts HTTPS URLs on `g.page` or Google-owned `google.
 2. Import the verified Search Console property, or add `dovidlogistics.com` manually and use the supplied verification method.
 3. For HTML meta verification, set `BING_SITE_VERIFICATION`, rebuild and deploy.
 4. Submit `https://dovidlogistics.com/sitemap.xml` and review crawl/index reports monthly.
-5. IndexNow is not enabled. Reassess only if Dovid begins publishing frequent time-sensitive public content.
+5. IndexNow is enabled for meaningful public-page changes through the production deployment workflow described below.
+
+## IndexNow
+
+- Configuration and the canonical public-path allowlist live in `src/config/indexnow.json`; the sitemap consumes the same list.
+- The UTF-8 verification file is hosted at the production origin root using the configured key as its filename.
+- A local Netlify build plugin runs `onSuccess`, after a production deploy succeeds. It exits without submitting on local, preview and branch deployments.
+- The plugin compares `CACHED_COMMIT_REF` with `COMMIT_REF`, maps only changed public content to allowlisted canonical URLs, and deduplicates the batch. Shared public layout, brand or SEO changes notify the full public allowlist.
+- Removed paths that were present in the previous allowlist remain eligible for the deletion notification. Private booking, tracking, payment, account, admin, rider and authentication paths are never inferred or submitted.
+- HTTP 200 and 202 are accepted. Short 429 responses respect `Retry-After`; transient server/network failures use bounded retries. Long rate limits and permanent 400/403/422 responses are logged for investigation without failing or rolling back the deploy.
+- The first deployment deliberately does not notify IndexNow. After verifying the new key file is live, run the one-time authorized command `npm run indexnow:submit -- --all --confirm-production`. Later meaningful public deployments submit automatically.
+
+The official endpoint accepts a notification but does not guarantee crawling or indexing. Review Bing crawl reports and do not resubmit unchanged URLs manually.
 
 ## Google Analytics 4
 

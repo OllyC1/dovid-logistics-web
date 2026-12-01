@@ -7,6 +7,9 @@ publish = ".next"
 [build.environment]
 NETLIFY_NEXT_SKEW_PROTECTION = "true"
 
+[[context.production.plugins]]
+package = "./netlify/plugins/indexnow"
+
 [[redirects]]
 from = "https://www.dovidlogistics.com/*"
 to = "https://dovidlogistics.com/:splat"
