@@ -25,8 +25,8 @@ test("GA4 waits for consent and records one page view per client navigation", as
     return entries.filter(([command, event]) => command === "event" && event === "page_view").length;
   })).toBe(1);
 
-  await page.getByRole("link", { name: "Services", exact: true }).first().click();
-  await expect(page).toHaveURL(/\/services$/);
+  await page.locator("footer").getByRole("link", { name: "Motorcycle dispatch", exact: true }).click();
+  await expect(page).toHaveURL(/\/services#dispatch$/);
   await expect.poll(async () => page.evaluate(() => {
     const entries = (window.dataLayer ?? []).filter(Array.isArray);
     return entries.filter(([command, event]) => command === "event" && event === "page_view").length;
