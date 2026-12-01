@@ -29,12 +29,14 @@ declare global {
     __dovidAnalytics?: {
       adsId?: string;
       conversionLabels: Partial<Record<AnalyticsEventName, string>>;
+      initialized: boolean;
     };
+    __dovidAnalyticsConsent?: "granted" | "denied";
   }
 }
 
 export function trackAnalyticsEvent(name: AnalyticsEventName, parameters: AnalyticsEventParameters = {}) {
-  if (typeof window === "undefined" || !window.gtag) return false;
+  if (typeof window === "undefined" || !window.gtag || window.__dovidAnalyticsConsent !== "granted" || !window.__dovidAnalytics?.initialized) return false;
   const safeParameters = Object.fromEntries(Object.entries(parameters).filter(([key]) => allowedAnalyticsParameters.has(key)));
   window.gtag("event", name, safeParameters);
   const ads = window.__dovidAnalytics;

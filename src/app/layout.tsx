@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
 import { RouteTransitionIndicator } from "@/components/layout/route-transition-indicator";
@@ -108,5 +109,10 @@ export function UnsupportedBrowserNotice() {
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en-NG"><body><UnsupportedBrowserNotice /><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structuredData).replaceAll("<","\\u003c")}}/><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a><RouteTransitionIndicator /><Header /><main id="main">{children}</main><Footer /><AnalyticsProvider config={analyticsConfig} /></body></html>;
+  return <html lang="en-NG">
+    <head>
+      {analyticsConfig.gaMeasurementId ? <Script id="dovid-google-consent-default" strategy="beforeInteractive">{`window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.__dovidAnalyticsConsent="denied";window.gtag("consent","default",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied"});`}</Script> : null}
+    </head>
+    <body><UnsupportedBrowserNotice /><script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structuredData).replaceAll("<","\\u003c")}}/><a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2">Skip to content</a><RouteTransitionIndicator /><Header /><main id="main">{children}</main><Footer /><AnalyticsProvider config={analyticsConfig} /></body>
+  </html>;
 }

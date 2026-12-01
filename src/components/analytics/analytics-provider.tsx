@@ -13,6 +13,7 @@ type AnalyticsConfiguration = {
 };
 
 const consentKey = "dovid-analytics-consent-v1";
+const deniedAdvertisingConsent = { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" } as const;
 
 export function isAnalyticsExcludedPath(pathname: string) {
   return ["/admin", "/rider", "/staff"].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -29,14 +30,32 @@ export function getSafeAnalyticsPagePath(pathname: string) {
   return privateRoutePatterns.reduce((safePath, [pattern, replacement]) => safePath.replace(pattern, replacement), pathname);
 }
 
-function initialiseAnalytics(config: AnalyticsConfiguration) {
+export function ensureGoogleTagQueue() {
   window.dataLayer = window.dataLayer ?? [];
-  window.gtag = (...arguments_: unknown[]) => { window.dataLayer?.push(arguments_); };
-  window.__dovidAnalytics = { adsId: config.adsId, conversionLabels: config.conversionLabels };
-  window.gtag("js", new Date());
-  window.gtag("consent", "update", { analytics_storage: "granted", ad_storage: "granted", ad_user_data: "granted", ad_personalization: "denied" });
-  if (config.gaMeasurementId) window.gtag("config", config.gaMeasurementId, { anonymize_ip: true, allow_google_signals: false, send_page_view: false });
-  if (config.adsId) window.gtag("config", config.adsId, { allow_google_signals: false, send_page_view: false });
+  window.gtag ??= function gtag() {
+    // Google gtag.js requires the function's Arguments object, not a rest-parameter array.
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer?.push(arguments);
+  };
+}
+
+export function updateGoogleConsent(value: "granted" | "denied") {
+  ensureGoogleTagQueue();
+  window.__dovidAnalyticsConsent = value;
+  window.gtag?.("consent", "update", { analytics_storage: value, ...deniedAdvertisingConsent });
+}
+
+export function initialiseAnalytics(config: AnalyticsConfiguration) {
+  ensureGoogleTagQueue();
+  const existing = window.__dovidAnalytics;
+  window.__dovidAnalytics = { adsId: config.adsId, conversionLabels: config.conversionLabels, initialized: existing?.initialized ?? false };
+  if (window.__dovidAnalytics.initialized) return;
+  const gtag = window.gtag;
+  if (!gtag) return;
+  gtag("js", new Date());
+  if (config.gaMeasurementId) gtag("config", config.gaMeasurementId, { anonymize_ip: true, allow_google_signals: false, send_page_view: false });
+  if (config.adsId) gtag("config", config.adsId, { allow_google_signals: false, send_page_view: false });
+  window.__dovidAnalytics.initialized = true;
 }
 
 export function AnalyticsProvider({ config }: { config: AnalyticsConfiguration }) {
@@ -51,7 +70,9 @@ export function AnalyticsProvider({ config }: { config: AnalyticsConfiguration }
     if (!enabled) return;
     const timer = window.setTimeout(() => {
       const saved = window.localStorage.getItem(consentKey);
-      setConsent(saved === "granted" || saved === "denied" ? saved : null);
+      const savedConsent = saved === "granted" || saved === "denied" ? saved : null;
+      if (savedConsent) updateGoogleConsent(savedConsent);
+      setConsent(savedConsent);
     }, 0);
     const openPreferences = () => setConsent(null);
     window.addEventListener("dovid:open-cookie-preferences", openPreferences);
@@ -82,16 +103,22 @@ export function AnalyticsProvider({ config }: { config: AnalyticsConfiguration }
   }, [consent, enabled, excluded, measurementReady, pathname]);
 
   function choose(value: "granted" | "denied") {
+    updateGoogleConsent(value);
     window.localStorage.setItem(consentKey, value);
     setConsent(value);
-    if (value === "denied" && window.gtag) window.gtag("consent", "update", { analytics_storage: "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    if (value === "denied") {
+      lastPageView.current = null;
+      setMeasurementReady(false);
+    } else if (window.__dovidAnalytics?.initialized) {
+      setMeasurementReady(true);
+    }
   }
 
   if (!enabled) return null;
   const loaderId = config.gaMeasurementId ?? config.adsId;
 
   return <>
-    {consent === "granted" && !excluded && loaderId ? <Script id="dovid-google-measurement" src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(loaderId)}`} strategy="afterInteractive" onLoad={() => { initialiseAnalytics(config); setMeasurementReady(true); }} /> : null}
+    {consent === "granted" && !excluded && loaderId ? <Script id="dovid-google-measurement" src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(loaderId)}`} strategy="afterInteractive" onReady={() => { initialiseAnalytics(config); setMeasurementReady(true); }} /> : null}
     {consent === null ? <aside className="fixed inset-x-3 bottom-3 z-[120] mx-auto max-w-2xl rounded-3xl border border-navy/10 bg-white p-5 shadow-2xl sm:inset-x-6 sm:flex sm:items-center sm:gap-5" aria-label="Analytics preferences">
       <div className="min-w-0 flex-1"><p className="font-extrabold text-navy">Your privacy choices</p><p className="mt-2 text-sm leading-6 text-slate">With your permission, optional Google measurement helps us understand bookings and enquiries. We never send delivery addresses or contact details. <Link className="font-bold text-orange underline" href="/cookies">Cookie policy</Link></p></div>
       <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:shrink-0"><button type="button" className="min-h-11 rounded-full border border-navy/15 px-4 text-sm font-bold text-navy" onClick={() => choose("denied")}>Decline</button><button type="button" className="min-h-11 rounded-full bg-orange px-4 text-sm font-bold text-white" onClick={() => choose("granted")}>Allow analytics</button></div>
