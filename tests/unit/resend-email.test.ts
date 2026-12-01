@@ -122,7 +122,8 @@ describe("Resend transactional email", () => {
   it("does not create a button for an unsafe action and refuses an unreviewed email event", () => {
     const unsafe = renderTransactionalEmail({ eventType: "booking_confirmed", heading: "Confirmed", body: "Done", metadata: { actionPath: "//malicious.example" } });
 
-    expect(unsafe.html).not.toContain("href=");
+    expect(unsafe.html).not.toContain("//malicious.example");
+    expect(unsafe.html).not.toContain("View booking");
     expect(() => renderTransactionalEmail({ eventType: "unreviewed_event", heading: "Update", body: "Details", metadata: { actionPath: "/account" } }))
       .toThrow(UnsupportedTransactionalEmailEventError);
   });
@@ -166,6 +167,20 @@ describe("Resend transactional email", () => {
     expect(rendered.html).toContain("DOV-EMAIL-TEST");
     expect(rendered.text).toContain("Dovid Logistics");
     expect(rendered.text).toContain(heading);
+  });
+
+  it("includes only confirmed official social profiles in customer delivery email footers", () => {
+    const rendered = renderTransactionalEmail({
+      eventType: "package_delivered",
+      body: "Ignored queued body",
+      metadata: { orderReference: "DOV-SOCIAL-1", actionPath: "/account/orders/test" }
+    });
+
+    expect(rendered.html).toContain("https://www.instagram.com/dovid_logistics_/");
+    expect(rendered.html).toContain("https://www.tiktok.com/@dovid.logistics");
+    expect(rendered.html).toContain("https://x.com/dovidlogistics");
+    expect(rendered.html).not.toContain("facebook.com");
+    expect(rendered.text).toContain("Instagram: https://www.instagram.com/dovid_logistics_/");
   });
 
   it.each([

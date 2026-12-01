@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { getOfficialSocialProfileUrls, siteConfig } from "@/config/site";
+import { createSiteStructuredData } from "@/lib/seo";
 
 const migration = readFileSync("supabase/migrations/20261125221900_booking_continuation_capacity_waiting_enquiries.sql", "utf8");
 const purposeMigration = readFileSync("supabase/migrations/20261126013929_purpose_locked_email_presentations.sql", "utf8");
@@ -11,6 +13,7 @@ const contact = readFileSync("src/app/contact/page.tsx", "utf8");
 const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
 const layout = readFileSync("src/app/layout.tsx", "utf8");
 const seo = readFileSync("src/lib/seo.ts", "utf8");
+const about = readFileSync("src/app/about/page.tsx", "utf8");
 
 describe("booking continuation, contact and discoverability contracts", () => {
   it("keeps manual approval separate from order creation and uses a secure continuation token", () => {
@@ -60,8 +63,27 @@ describe("booking continuation, contact and discoverability contracts", () => {
     expect(contact).toContain("siteConfig.support.phone");
     expect(contact).toContain("siteConfig.support.whatsapp");
     expect(footer).toContain("siteConfig.support.phone");
-    expect(layout).toContain('"LocalBusiness"');
-    expect(layout).toContain("contactPoint");
+    const business = createSiteStructuredData()["@graph"][0];
+    expect(business["@type"]).toContain("LocalBusiness");
+    expect(business).toHaveProperty("contactPoint");
     expect(seo).toContain("title: { absolute: brandedTitle }");
+  });
+
+  it("publishes only confirmed official profiles and the Maps listing from centralized configuration", () => {
+    const officialUrls = [
+      "https://www.instagram.com/dovid_logistics_/",
+      "https://www.tiktok.com/@dovid.logistics",
+      "https://x.com/dovidlogistics"
+    ];
+    const business = createSiteStructuredData()["@graph"][0];
+
+    expect(getOfficialSocialProfileUrls()).toEqual(officialUrls);
+    expect(siteConfig.socialProfiles.find(({ platform }) => platform === "facebook")?.url).toBeNull();
+    expect(business).toMatchObject({ sameAs: officialUrls, hasMap: siteConfig.googleMapsUrl });
+    expect(JSON.stringify(business)).not.toContain("facebook.com");
+    expect(footer).toContain("<SocialLinks");
+    expect(contact).toContain("<SocialLinks showLabels");
+    expect(about).toContain("<SocialLinks showLabels");
+    expect(layout).toContain("createSiteStructuredData");
   });
 });

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isWorkspacePath } from "@/lib/auth/role-resolution";
 import { siteConfig } from "@/config/site";
+import { SocialLinks } from "@/components/marketing/social-links";
+import { CookieSettingsButton } from "@/components/analytics/cookie-settings-button";
 
 const groups = [
   { title: "Services", links: [["Motorcycle dispatch", "/services#dispatch"], ["Parcel delivery", "/services#parcel"], ["Business logistics", "/business"]] },
@@ -24,10 +26,13 @@ export function Footer() {
         <p className="mt-5 text-sm leading-7 text-white/70">Simple, dependable delivery for people and businesses.</p>
         <p className="mt-6 text-sm font-bold text-orange-light">Now serving Ibadan.</p>
         <div className="mt-5 grid gap-1 text-sm text-white/75">
-          <a className="inline-flex min-h-11 items-center font-bold hover:text-orange-light" href={`tel:${siteConfig.support.phone}`}>{siteConfig.support.phone}</a>
-          <a className="inline-flex min-h-11 items-center font-bold hover:text-orange-light" href={`https://wa.me/${siteConfig.support.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp us</a>
+          <a data-analytics-event="phone_clicked" className="inline-flex min-h-11 items-center font-bold hover:text-orange-light" href={`tel:${siteConfig.support.phone}`}>{siteConfig.support.phoneDisplay}</a>
+          <a data-analytics-event="whatsapp_clicked" className="inline-flex min-h-11 items-center font-bold hover:text-orange-light" href={`https://wa.me/${siteConfig.support.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp us<span className="sr-only"> (opens in a new tab)</span></a>
           <a className="inline-flex min-h-11 items-center break-all font-bold hover:text-orange-light" href={`mailto:${siteConfig.support.email}`}>{siteConfig.support.email}</a>
         </div>
+        <address className="mt-5 text-sm not-italic leading-6 text-white/65">{siteConfig.address.full}</address>
+        <a data-analytics-event="google_maps_directions_clicked" className="mt-2 inline-flex min-h-11 items-center font-bold text-orange-light hover:text-white" href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">Find us on Google Maps<span className="sr-only"> (opens in a new tab)</span></a>
+        <div className="mt-5"><SocialLinks theme="dark" /></div>
       </div>
       <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
         {groups.map((group) => <div key={group.title}>
@@ -40,8 +45,10 @@ export function Footer() {
     </div>
     <div className="border-t border-white/10">
       <div className="container flex flex-wrap items-center justify-between gap-4 py-6 text-xs text-white/55">
-        <p>© {new Date().getFullYear()} Dovid Logistics. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} {siteConfig.name}. All rights reserved.</p>
+        <p>Registered as {siteConfig.registeredBusinessName}.</p>
         <p>Delivering trust. Moving forward.</p>
+        <CookieSettingsButton className="min-h-11 text-left font-bold text-white/70 hover:text-orange-light" />
       </div>
     </div>
   </footer>;

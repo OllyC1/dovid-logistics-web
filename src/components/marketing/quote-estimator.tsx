@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AddressAutocomplete, type AddressValue } from "@/components/maps/address-autocomplete";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 const emptyAddress = { address: "", latitude: "", longitude: "" };
 
@@ -15,6 +16,7 @@ export function QuoteEstimator() {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setState({ pending: true });
+    trackAnalyticsEvent("quote_requested", { source: "pricing" });
     const form = new FormData(event.currentTarget);
     const response = await fetch("/api/delivery/quotes", {
       method: "POST",
@@ -32,6 +34,7 @@ export function QuoteEstimator() {
     });
     const body = await response.json();
     setState(response.ok ? { pending: false, amount: body.customerTotalKobo, currency: body.currency } : { pending: false, error: body.error ?? "We could not calculate a price right now." });
+    if (response.ok) trackAnalyticsEvent("quote_received", { source: "pricing", value: body.customerTotalKobo / 100, currency: body.currency });
   }
 
   const ready = pickup.latitude && pickup.longitude && delivery.latitude && delivery.longitude;

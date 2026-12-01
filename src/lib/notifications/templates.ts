@@ -1,5 +1,6 @@
 import { publicEnv } from "@/lib/env";
-import { siteConfig } from "@/config/site";
+import { getOfficialSocialProfiles, siteConfig } from "@/config/site";
+import { integrationsConfig } from "@/config/integrations";
 
 export type EmailTemplateInput = {
   eventType: string;
@@ -41,6 +42,7 @@ type EmailPurpose = {
   replyToMetadataKey?: string;
   safetyNote: string;
   details: readonly DetailKey[];
+  includeSocialFooter?: boolean;
 };
 
 export class UnsupportedTransactionalEmailEventError extends Error {
@@ -50,7 +52,7 @@ export class UnsupportedTransactionalEmailEventError extends Error {
   }
 }
 
-const customerSafetyNote = "For your safety, use only links that open the Dovid Logistics website. We will never ask you to send money to a rider's personal account.";
+const customerSafetyNote = "For booking, tracking and payment, use only links that open the Dovid Logistics website. Footer links may open our official social profiles. We will never ask you to send money to a rider's personal account.";
 const staffSafetyNote = "This is a staff-only operational message. Sign in with your verified Dovid Logistics staff account before taking action.";
 
 function metadataText(metadata: Record<string, unknown>, key: string) {
@@ -90,7 +92,8 @@ export const transactionalEmailPurposes = {
     body: "We have confirmed your delivery request. Review the route, amount and payment status below, and keep your booking link private.",
     actionLabel: "View booking",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "trackingReference", "route", "amount", "paymentStatus"]
+    details: ["orderReference", "trackingReference", "route", "amount", "paymentStatus"],
+    includeSocialFooter: true
   },
   package_collected: {
     badge: "Package collected",
@@ -100,7 +103,8 @@ export const transactionalEmailPurposes = {
     body: "Your rider has collected the package. Use the tracking link below for the latest verified delivery progress.",
     actionLabel: "Track delivery",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "trackingReference", "route"]
+    details: ["orderReference", "trackingReference", "route"],
+    includeSocialFooter: true
   },
   package_delivered: {
     badge: "Delivery completed",
@@ -110,7 +114,8 @@ export const transactionalEmailPurposes = {
     body: "The delivery has been completed. You can review the final delivery record and payment status below.",
     actionLabel: "View delivery receipt",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "trackingReference", "paymentStatus"]
+    details: ["orderReference", "trackingReference", "paymentStatus"],
+    includeSocialFooter: true
   },
   delivery_failed: {
     badge: "Delivery needs attention",
@@ -120,7 +125,8 @@ export const transactionalEmailPurposes = {
     body: "The rider could not complete this delivery attempt. Dispatch is reviewing what happened; use the link below to see the approved next step.",
     actionLabel: "Review next steps",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "trackingReference", "reason"]
+    details: ["orderReference", "trackingReference", "reason"],
+    includeSocialFooter: true
   },
   payment_confirmed: {
     badge: "Payment receipt",
@@ -130,7 +136,8 @@ export const transactionalEmailPurposes = {
     body: "We verified this payment and recorded it against the delivery. Keep this email as your payment confirmation.",
     actionLabel: "View payment details",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "amount", "paymentStatus"]
+    details: ["orderReference", "amount", "paymentStatus"],
+    includeSocialFooter: true
   },
   additional_fee_request: {
     badge: "Additional charge",
@@ -140,7 +147,8 @@ export const transactionalEmailPurposes = {
     body: "Dispatch approved an additional charge for this delivery. Review the reason and amount before choosing whether to pay through the secure order page.",
     actionLabel: "Review and pay charge",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "amount", "reason"]
+    details: ["orderReference", "amount", "reason"],
+    includeSocialFooter: true
   },
   redelivery_scheduled: {
     badge: "Redelivery scheduled",
@@ -150,7 +158,8 @@ export const transactionalEmailPurposes = {
     body: "Dispatch has scheduled another approved delivery attempt. Review the date and latest delivery details below.",
     actionLabel: "View redelivery details",
     safetyNote: customerSafetyNote,
-    details: ["orderReference", "trackingReference", "scheduledAt"]
+    details: ["orderReference", "trackingReference", "scheduledAt"],
+    includeSocialFooter: true
   },
   "dispatch.approval_requested": {
     badge: "Dispatch approval needed",
@@ -310,11 +319,17 @@ export function renderTransactionalEmail(input: EmailTemplateInput) {
   const actionUrl = purpose.actionLabel && actionPath ? new URL(actionPath, publicEnv.NEXT_PUBLIC_APP_URL).toString() : null;
   const replyTo = purpose.replyToMetadataKey ? safeEmail(metadata[purpose.replyToMetadataKey]) : null;
   const rows = detailRows(purpose.details, metadata);
+  const socialProfiles = purpose.includeSocialFooter ? getOfficialSocialProfiles() : [];
+  const socialHtml = socialProfiles.length ? `<br>Follow us: ${socialProfiles.map(({ label, url }) => `<a href="${escapeHtml(url)}" style="color:#0B1F44;font-weight:700">${escapeHtml(label)}</a>`).join(" &nbsp;·&nbsp; ")}` : "";
+  const socialText = socialProfiles.length ? `\nFollow us: ${socialProfiles.map(({ label, url }) => `${label}: ${url}`).join(" · ")}` : "";
   const summary = rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background:#F8FAFC;border-radius:16px;padding:8px 20px">${rows.map(([label, value]) => `<tr><td style="padding:10px 0;color:#64748B;font-size:13px;vertical-align:top">${escapeHtml(label)}</td><td style="padding:10px 0;color:#0B1F44;font-size:14px;font-weight:700;text-align:right;vertical-align:top">${escapeHtml(value)}</td></tr>`).join("")}</table>` : "";
   const action = actionUrl ? `<p style="margin:24px 0 0"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;background:#FF6A00;color:#FFFFFF;text-decoration:none;border-radius:999px;padding:14px 22px;font-size:15px;font-weight:700">${escapeHtml(purpose.actionLabel)}</a></p>` : "";
-  const html = `<!doctype html><html><body style="margin:0;background:#F8FAFC;font-family:Arial,sans-serif;color:#15243B"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border-radius:24px;overflow:hidden"><tr><td style="background:#0B1F44;padding:24px 28px;color:#FFFFFF"><div style="font-size:21px;font-weight:800">Dovid <span style="color:#FF6A00">Logistics</span></div></td></tr><tr><td style="padding:32px 28px"><div style="display:inline-block;border-radius:999px;background:#FFF1E8;color:#C54E00;padding:7px 12px;font-size:12px;font-weight:700;text-transform:uppercase">${escapeHtml(badge)}</div><h1 style="margin:18px 0 12px;color:#0B1F44;font-size:28px;line-height:1.2">${escapeHtml(heading)}</h1>${renderBody(body)}${summary}${action}<p style="margin:24px 0 0;color:#64748B;font-size:13px;line-height:1.6">${escapeHtml(purpose.safetyNote)}</p></td></tr><tr><td style="border-top:1px solid #E2E8F0;padding:20px 28px;color:#64748B;font-size:12px;line-height:1.6">Dovid Logistics · Ibadan, Oyo State<br>Need help? ${escapeHtml(siteConfig.support.email)} · ${escapeHtml(siteConfig.support.phone)}</td></tr></table></td></tr></table></body></html>`;
+  const reviewUrl = input.eventType === "package_delivered" ? integrationsConfig.NEXT_PUBLIC_GOOGLE_REVIEW_URL : undefined;
+  const reviewAction = reviewUrl ? `<div style="margin:24px 0 0;border-radius:16px;background:#FFF1E8;padding:18px"><p style="margin:0 0 12px;color:#475569;font-size:14px;line-height:1.6">Thank you for choosing Dovid Logistics. We would appreciate your honest feedback about your delivery experience.</p><a href="${escapeHtml(reviewUrl)}" style="color:#0B1F44;font-size:14px;font-weight:700">Leave a Google Review</a></div>` : "";
+  const html = `<!doctype html><html><body style="margin:0;background:#F8FAFC;font-family:Arial,sans-serif;color:#15243B"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#FFFFFF;border-radius:24px;overflow:hidden"><tr><td style="background:#0B1F44;padding:24px 28px;color:#FFFFFF"><div style="font-size:21px;font-weight:800">Dovid <span style="color:#FF6A00">Logistics</span></div></td></tr><tr><td style="padding:32px 28px"><div style="display:inline-block;border-radius:999px;background:#FFF1E8;color:#C54E00;padding:7px 12px;font-size:12px;font-weight:700;text-transform:uppercase">${escapeHtml(badge)}</div><h1 style="margin:18px 0 12px;color:#0B1F44;font-size:28px;line-height:1.2">${escapeHtml(heading)}</h1>${renderBody(body)}${summary}${action}${reviewAction}<p style="margin:24px 0 0;color:#64748B;font-size:13px;line-height:1.6">${escapeHtml(purpose.safetyNote)}</p></td></tr><tr><td style="border-top:1px solid #E2E8F0;padding:20px 28px;color:#64748B;font-size:12px;line-height:1.6">${escapeHtml(siteConfig.name)} · ${escapeHtml(siteConfig.market)}<br>Need help? ${escapeHtml(siteConfig.support.email)} · ${escapeHtml(siteConfig.support.phone)}${socialHtml}</td></tr></table></td></tr></table></body></html>`;
   const textRows = rows.map(([label, value]) => `${label}: ${value}`).join("\n");
   const actionText = actionUrl ? `\n\n${purpose.actionLabel}: ${actionUrl}` : "";
-  const text = `Dovid Logistics\n${badge}\n\n${heading}\n\n${body}${textRows ? `\n\n${textRows}` : ""}${actionText}\n\n${purpose.safetyNote}\nSupport: ${siteConfig.support.email} · ${siteConfig.support.phone}`;
+  const reviewText = reviewUrl ? `\n\nThank you for choosing Dovid Logistics. We would appreciate your honest feedback about your delivery experience.\nLeave a Google Review: ${reviewUrl}` : "";
+  const text = `${siteConfig.name}\n${badge}\n\n${heading}\n\n${body}${textRows ? `\n\n${textRows}` : ""}${actionText}${reviewText}\n\n${purpose.safetyNote}\nSupport: ${siteConfig.support.email} · ${siteConfig.support.phone}${socialText}`;
   return { subject, html, text, replyTo };
 }

@@ -9,6 +9,7 @@ import { hashAssistedSecret } from "@/features/assisted-bookings/security";
 import { customerOperationMessage } from "@/features/operations/status-messages";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { formatMoney, formatPaymentStatus } from "@/lib/utils";
+import { GoogleReviewCta } from "@/components/marketing/google-review-cta";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -111,6 +112,8 @@ export default async function GuestOrderPage({ params }: { params: Promise<{ tok
           ))}
         </ol>
       </article>
+
+      <GoogleReviewCta eligible={order.delivery_status === "delivered"} />
 
       {(surcharges ?? []).length ? (
         <article className="mt-4 rounded-3xl bg-white p-5 sm:p-6">

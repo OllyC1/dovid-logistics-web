@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextareaField } from "@/components/ui/field";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 
 export function InquiryForm({ kind = "contact" }: { kind?: "contact" | "business" }) {
   const [state, setState] = useState({ pending: false, message: "", ok: false });
@@ -15,7 +16,10 @@ export function InquiryForm({ kind = "contact" }: { kind?: "contact" | "business
       const response = await fetch("/api/inquiries", { method: "POST", body: new FormData(formElement) });
       const body = await response.json().catch(() => ({}));
       setState({ pending: false, message: body.message ?? body.error ?? "We could not send your message.", ok: response.ok });
-      if (response.ok) formElement.reset();
+      if (response.ok) {
+        if (kind === "business") trackAnalyticsEvent("business_enquiry_submitted");
+        formElement.reset();
+      }
     } catch {
       setState({ pending: false, message: "We could not send your message. Please call or message us on WhatsApp.", ok: false });
     }

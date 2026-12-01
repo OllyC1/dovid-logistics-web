@@ -6,7 +6,7 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 import { createMetadata } from "@/lib/seo";
 import { SignedOutNotice } from "@/components/account/signed-out-notice";
 
-export const metadata = createMetadata("Delivery that keeps Ibadan moving", "Book, pay for and track parcel deliveries in Ibadan with Dovid Logistics.");
+export const metadata = createMetadata("Dispatch & Delivery Services in Ibadan", "Dovid Logistics provides motorcycle dispatch, parcel delivery and business logistics across Ibadan. Book, pay and track your deliveries online.");
 
 const services = [
   { icon: Smartphone, title: "Motorcycle delivery", copy: "A practical choice for documents and smaller parcels around Ibadan." },

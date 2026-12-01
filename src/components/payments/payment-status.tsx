@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { trackAnalyticsEventOnce } from "@/lib/analytics";
 
 export function PaymentStatus({ reference }: { reference: string }) {
   const [state, setState] = useState({ pending: true, status: "processing", error: "" });
@@ -11,7 +12,10 @@ export function PaymentStatus({ reference }: { reference: string }) {
       .then(({ response, body }) => {
         if (!active) return;
         if (!response.ok) setState({ pending: false, status: "unverified", error: body.error ?? "We could not confirm this payment yet." });
-        else setState({ pending: false, status: body.status, error: "" });
+        else {
+          setState({ pending: false, status: body.status, error: "" });
+          if (body.verified && body.conversionId) trackAnalyticsEventOnce("payment_completed", body.conversionId, { transaction_id: body.conversionId, value: body.amountMinor / 100, currency: body.currency });
+        }
       })
       .catch(() => active && setState({ pending: false, status: "unverified", error: "We could not confirm this payment yet." }));
     return () => { active = false; };

@@ -7,6 +7,7 @@ import { RouteMapPreview } from "@/components/maps/route-map-preview";
 import { Button } from "@/components/ui/button";
 import { Field, TextareaField } from "@/components/ui/field";
 import { formatMoney } from "@/lib/utils";
+import { trackAnalyticsEvent, trackAnalyticsEventOnce } from "@/lib/analytics";
 
 type Draft = Record<string, string>;
 type CustomerQuote = {
@@ -52,6 +53,10 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
   const [continuationLoading, setContinuationLoading] = useState(Boolean(approvalToken));
   const [pending, setPending] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    trackAnalyticsEventOnce("booking_started", "current", {}, "session");
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -149,6 +154,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
     setPending(true);
     setMessage("");
     setManualAssistance(null);
+    trackAnalyticsEvent("quote_requested", { source: "booking" });
     try {
       const response = await fetch("/api/delivery/quotes", {
         method: "POST",
@@ -187,6 +193,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         return;
       }
       setQuote(body);
+      trackAnalyticsEvent("quote_received", { source: "booking", value: body.customerTotalKobo / 100, currency: body.currency });
       setMessage(body.message ?? "Great! We can check delivery availability for this route.");
       setStep(nextStep);
     } catch {
@@ -232,6 +239,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) return setMessage(body.error ?? "We could not complete your booking. Please try again.");
+      trackAnalyticsEventOnce("booking_completed", String(body.order_id), { transaction_id: String(body.order_id), value: quote.customerTotalKobo / 100, currency: quote.currency });
       localStorage.removeItem("dovid-booking-draft");
       localStorage.removeItem("dovid-booking-stops");
       if (body.guest_order_url) {

@@ -1,6 +1,14 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
 command = "npm run build"
 publish = ".next"
 
 [build.environment]
 NETLIFY_NEXT_SKEW_PROTECTION = "true"
+
+[[redirects]]
+from = "https://www.dovidlogistics.com/*"
+to = "https://dovidlogistics.com/:splat"
+status = 301
+force = true

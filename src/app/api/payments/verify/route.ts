@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   try {
     const transaction = await verifyPaystackTransaction(parsed.data);
     const status = await applyVerifiedPaystackTransaction(admin, intent, transaction, "callback");
-    return NextResponse.json({ status, verified: status === "paid" });
+    return NextResponse.json({ status, verified: status === "paid", conversionId: intent.id, amountMinor: intent.amount_minor, currency: intent.currency });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Payment verification is unavailable" }, { status: 503 });
   }
