@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { configureProductionPaystackWebhook } from "./configure-paystack-production-webhook.mjs";
 
 const PRODUCTION_ORIGIN = "https://dovidlogistics.com";
 
@@ -74,6 +75,10 @@ if (isDirectExecution()) {
     if (!result.skipped) {
       const provider = await verifyProductionPaystackCredential();
       console.log(`Paystack live credential verification passed (HTTP ${provider.status}).`);
+      if (process.env.CONFIGURE_PAYSTACK_PRODUCTION_WEBHOOK === "true") {
+        const webhook = await configureProductionPaystackWebhook();
+        console.log(`Paystack production webhook ${webhook.action}; signed ping passed (HTTP ${webhook.pingStatus}).`);
+      }
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Production payment environment validation failed.");

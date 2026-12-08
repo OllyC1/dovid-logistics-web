@@ -27,6 +27,8 @@ The checkout callback is generated as:
 
 Subscribe the webhook to `charge.success`, `charge.failed`, `refund.pending`, `refund.processing`, `refund.needs-attention`, `refund.failed`, `refund.processed`, `charge.dispute.create`, `charge.dispute.remind`, and `charge.dispute.resolve`.
 
+For an authorized first-time activation, set the production-only `CONFIGURE_PAYSTACK_PRODUCTION_WEBHOOK=true` flag for one Git-connected deploy. The production validator idempotently creates or updates the endpoint through Paystack's official Webhook Endpoints API, enables exactly the required event subscriptions and requires Paystack's signed ping to receive a `2xx` response. Remove the flag after the successful deployment; ordinary releases then perform only the read-only credential check.
+
 The endpoint verifies the timestamped `Paystack-Signature` when a Live Mode signing secret is configured. It also verifies Paystack's legacy `x-paystack-signature` using the server-only API secret during the provider migration. A callback alone never settles an order: the server re-verifies the provider reference, successful state, exact NGN amount, currency and live provider domain.
 
 ## Release verification
