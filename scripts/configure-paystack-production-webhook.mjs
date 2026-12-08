@@ -94,11 +94,28 @@ export async function configureProductionPaystackWebhook(environment = process.e
 
   if (!/^WHK_[A-Za-z0-9]+$/.test(endpoint?.webhook_url_code ?? "")) throw new Error("Paystack did not return a valid webhook endpoint code.");
   const ping = await paystackRequest(`/integration/webhooks/endpoints/${encodeURIComponent(endpoint.webhook_url_code)}/ping`, { method: "POST" }, secretKey, fetchImplementation);
-  const pingStatus = Number(ping.data?.http_status);
-  if (ping.data?.ok !== true || !Number.isInteger(pingStatus) || pingStatus < 200 || pingStatus >= 300) {
+  const rawPingStatus = ping.data?.http_status ?? ping.data?.status_code ?? ping.data?.statusCode ?? null;
+  const pingStatus = rawPingStatus === null ? null : Number(rawPingStatus);
+  const hasValidPingStatus = Number.isInteger(pingStatus) && pingStatus >= 200 && pingStatus < 300;
+  const hasInvalidPingStatus = pingStatus !== null && !hasValidPingStatus;
+  if (ping.data?.ok === false || hasInvalidPingStatus) {
     throw new Error("Paystack could not deliver a signed ping to the production webhook.");
   }
-  return { skipped: false, action, pingStatus };
+  return {
+    skipped: false,
+    action,
+    pingAccepted: true,
+    deliveryVerified: ping.data?.ok === true || hasValidPingStatus,
+    pingStatus,
+  };
+}
+
+function formatPingResult(result) {
+  if (result.deliveryVerified) {
+    const statusSuffix = result.pingStatus === null ? "" : ` (HTTP ${result.pingStatus})`;
+    return `signed ping passed${statusSuffix}`;
+  }
+  return "signed ping request accepted; confirm delivery in the final-domain request and application logs";
 }
 
 function isDirectExecution() {
@@ -109,7 +126,7 @@ if (isDirectExecution()) {
   try {
     const result = await configureProductionPaystackWebhook();
     if (result.skipped) console.log("Paystack production webhook configuration skipped.");
-    else console.log(`Paystack production webhook ${result.action}; signed ping passed (HTTP ${result.pingStatus}).`);
+    else console.log(`Paystack production webhook ${result.action}; ${formatPingResult(result)}.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Paystack webhook configuration failed.");
     process.exitCode = 1;

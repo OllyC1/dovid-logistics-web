@@ -77,7 +77,12 @@ if (isDirectExecution()) {
       console.log(`Paystack live credential verification passed (HTTP ${provider.status}).`);
       if (process.env.CONFIGURE_PAYSTACK_PRODUCTION_WEBHOOK === "true") {
         const webhook = await configureProductionPaystackWebhook();
-        console.log(`Paystack production webhook ${webhook.action}; signed ping passed (HTTP ${webhook.pingStatus}).`);
+        if (webhook.deliveryVerified) {
+          const statusSuffix = webhook.pingStatus === null ? "" : ` (HTTP ${webhook.pingStatus})`;
+          console.log(`Paystack production webhook ${webhook.action}; signed ping passed${statusSuffix}.`);
+        } else {
+          console.log(`Paystack production webhook ${webhook.action}; signed ping request accepted. Confirm delivery in the final-domain request and application logs.`);
+        }
       }
     }
   } catch (error) {

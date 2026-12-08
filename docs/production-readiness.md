@@ -1,6 +1,17 @@
 # Production readiness and recovery
 
-The founder has authorized public booking to be visible for controlled pre-launch self-testing. That permission does not authorize real delivery obligations: verified coverage, profitable pricing, genuine fleet capacity and payment controls must still pass every request. Assisted-booking confirmation and live payments remain disabled until every blocking gate in this runbook is complete and its evidence is retained.
+The founder has authorized public booking and the production Paystack integration. That permission does not bypass delivery controls: verified coverage, profitable pricing, genuine fleet capacity and payment clearance must still pass every request. Assisted-booking confirmation remains disabled.
+
+## Live Paystack activation — 8 December 2026
+
+- Netlify production now has `ENABLE_LIVE_PAYMENTS=true`, the final-domain application origin and a protected Live Mode Paystack secret. Development, branch-deploy and deploy-preview payments remain disabled.
+- The Git-connected production build validates the environment and makes a read-only authenticated Paystack balance request before compiling. Paystack returned HTTP 200 without exposing or persisting the balance or credential.
+- The Live Mode webhook is `https://dovidlogistics.com/api/payments/webhook`, subscribed through Paystack's endpoint API to the provider event catalog. Paystack's signed production ping reached that endpoint, returned HTTP 200, passed application signature verification and was stored once. The one-time configuration flag was removed after the attempt.
+- The callback remains `https://dovidlogistics.com/pay/callback`. A callback cannot settle an order: the server verifies the provider reference, live domain, success state, NGN currency and exact expected amount before recording a transaction or releasing dispatch.
+- No card was entered, no live charge was created and no customer order was fabricated for activation. A founder-authorized low-value checkout remains the required end-to-end financial acceptance step.
+- A dedicated `whsec_` webhook signing secret remains recommended when the Paystack account exposes one. Until then, the endpoint accepts only Paystack's verified legacy HMAC signature using the protected server-only secret.
+
+The dated sections below retain the evidence and controls that existed before this explicit activation; statements that Live Paystack was disabled describe those earlier snapshots.
 
 ## Verified release evidence — 1 December 2026
 

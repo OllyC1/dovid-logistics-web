@@ -22,7 +22,13 @@ describe("Paystack production webhook configuration", () => {
       .mockResolvedValueOnce(jsonResponse({ status: true, data: { webhook_url_code: "WHK_existing1" } }))
       .mockResolvedValueOnce(jsonResponse({ status: true, data: { ok: true, http_status: 200 } }));
 
-    await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({ skipped: false, action: "updated", pingStatus: 200 });
+    await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({
+      skipped: false,
+      action: "updated",
+      pingAccepted: true,
+      deliveryVerified: true,
+      pingStatus: 200,
+    });
     const updateRequest = fetchImplementation.mock.calls[1];
     expect(updateRequest[0]).toBe("https://api.paystack.co/integration/webhooks/endpoints/WHK_existing1");
     expect(JSON.parse(updateRequest[1].body)).toEqual({
@@ -39,7 +45,13 @@ describe("Paystack production webhook configuration", () => {
       .mockResolvedValueOnce(jsonResponse({ status: true, data: { webhook_url_code: "WHK_created1" } }, 201))
       .mockResolvedValueOnce(jsonResponse({ status: true, data: { ok: true, http_status: 204 } }));
 
-    await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({ skipped: false, action: "created", pingStatus: 204 });
+    await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({
+      skipped: false,
+      action: "created",
+      pingAccepted: true,
+      deliveryVerified: true,
+      pingStatus: 204,
+    });
     expect(fetchImplementation.mock.calls[1][0]).toBe("https://api.paystack.co/integration/webhooks/endpoints");
     expect(JSON.parse(fetchImplementation.mock.calls[1][1].body).events).toEqual(["*"]);
   });
@@ -52,6 +64,21 @@ describe("Paystack production webhook configuration", () => {
       "charge.dispute.create",
       "charge.dispute.resolve",
     ]));
+  });
+
+  it("accepts Paystack's success response when it omits delivery detail", async () => {
+    const fetchImplementation = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ status: true, data: [{ webhook_url_code: "WHK_existing1", webhook_url: PAYSTACK_PRODUCTION_WEBHOOK_URL }], meta: { next: null } }))
+      .mockResolvedValueOnce(jsonResponse({ status: true, data: { webhook_url_code: "WHK_existing1" } }))
+      .mockResolvedValueOnce(jsonResponse({ status: true, message: "Webhook endpoint pinged successfully" }));
+
+    await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({
+      skipped: false,
+      action: "updated",
+      pingAccepted: true,
+      deliveryVerified: false,
+      pingStatus: null,
+    });
   });
 
   it("fails closed when Paystack cannot deliver the signed ping", async () => {
