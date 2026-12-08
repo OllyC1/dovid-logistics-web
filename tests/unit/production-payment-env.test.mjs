@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { validateProductionPaymentEnvironment } from "../../scripts/validate-production-payment-env.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { validateProductionPaymentEnvironment, verifyProductionPaystackCredential } from "../../scripts/validate-production-payment-env.mjs";
 
 const readyEnvironment = {
   CONTEXT: "production",
@@ -33,5 +33,19 @@ describe("production payment environment", () => {
 
   it("runs before the production Netlify build", () => {
     expect(readFileSync("netlify.toml", "utf8")).toContain('command = "npm run validate:payments:production && npm run build"');
+  });
+
+  it("verifies the protected live key against Paystack without consuming the returned balance", async () => {
+    const providerResponse = { status: true, data: [{ currency: "NGN", balance: 123456 }] };
+    const fetchImplementation = vi.fn().mockResolvedValue(new Response(JSON.stringify(providerResponse), { status: 200 }));
+    await expect(verifyProductionPaystackCredential(readyEnvironment, fetchImplementation)).resolves.toEqual({ skipped: false, status: 200 });
+    expect(fetchImplementation).toHaveBeenCalledWith("https://api.paystack.co/balance", expect.objectContaining({
+      headers: { Authorization: "Bearer sk_live_redacted" },
+    }));
+  });
+
+  it("fails closed when Paystack rejects the live credential", async () => {
+    const fetchImplementation = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: false }), { status: 401 }));
+    await expect(verifyProductionPaystackCredential(readyEnvironment, fetchImplementation)).rejects.toThrow("HTTP 401");
   });
 });

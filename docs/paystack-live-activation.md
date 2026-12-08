@@ -13,7 +13,7 @@ Configure these values in the Netlify `production` context:
 
 Keep `ENABLE_LIVE_PAYMENTS=false` and Test Mode credentials in development, branch-deploy and deploy-preview contexts. Never paste a live secret into source control, a `NEXT_PUBLIC_` variable, a support message or build output.
 
-The Netlify production build runs `npm run validate:payments:production` before compiling. It fails closed if live payments are disabled, the protected key is not a Live Mode key, the canonical callback origin is wrong, public booking is disabled, or required Supabase server configuration is missing. A failed build leaves the previous production deploy serving traffic.
+The Netlify production build runs `npm run validate:payments:production` before compiling. It fails closed if live payments are disabled, the protected key is not a Live Mode key, the canonical callback origin is wrong, public booking is disabled, required Supabase server configuration is missing, or Paystack rejects the key. Credential verification follows Paystack's documented server check by making a read-only `GET /balance` request; the response body and balance are never logged or persisted. A failed build leaves the previous production deploy serving traffic.
 
 ## Paystack dashboard
 

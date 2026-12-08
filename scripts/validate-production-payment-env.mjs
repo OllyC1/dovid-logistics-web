@@ -35,6 +35,33 @@ export function validateProductionPaymentEnvironment(environment = process.env) 
   return { skipped: false, warnings, message: "Production Paystack environment validation passed." };
 }
 
+export async function verifyProductionPaystackCredential(environment = process.env, fetchImplementation = fetch) {
+  const secretKey = environment.PAYSTACK_SECRET_KEY;
+  if (environment.CONTEXT !== "production") return { skipped: true, status: null };
+  if (!secretKey?.startsWith("sk_live_")) throw new Error("Paystack live credential verification requires a protected live secret key.");
+
+  let response;
+  try {
+    response = await fetchImplementation("https://api.paystack.co/balance", {
+      headers: { Authorization: `Bearer ${secretKey}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error("Paystack live credential verification could not reach the provider.");
+  }
+
+  let body;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("Paystack live credential verification returned an invalid response.");
+  }
+  if (!response.ok || body?.status !== true) {
+    throw new Error(`Paystack rejected the production credential verification request (HTTP ${response.status}).`);
+  }
+  return { skipped: false, status: response.status };
+}
+
 function isDirectExecution() {
   return process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 }
@@ -44,6 +71,10 @@ if (isDirectExecution()) {
     const result = validateProductionPaymentEnvironment();
     console.log(result.message);
     for (const warning of result.warnings) console.warn(`Warning: ${warning}`);
+    if (!result.skipped) {
+      const provider = await verifyProductionPaystackCredential();
+      console.log(`Paystack live credential verification passed (HTTP ${provider.status}).`);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Production payment environment validation failed.");
     process.exitCode = 1;
