@@ -79,6 +79,8 @@ Configure the webhook as `https://your-domain.example/api/payments/webhook`. Use
 
 See `docs/paystack-test-mode.md` for the exact Test Mode credentials, timestamped webhook signature, callback, event subscription, refund, dispute and activation settings.
 
+See `docs/paystack-live-activation.md` for the production-only environment gate, final-domain endpoints and live credential activation procedure.
+
 ## Data and retention foundations
 
 The additive operations migration includes versioned pricing, rate cards, competitor evidence, promotions, quote cost estimates, delivery expenses, payment reconciliation, rider compensation/performance, recurring pickup schedules, delivery feedback and referrals. RLS separates customer, rider and admin access.

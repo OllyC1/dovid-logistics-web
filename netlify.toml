@@ -7,6 +7,9 @@ publish = ".next"
 [build.environment]
 NETLIFY_NEXT_SKEW_PROTECTION = "true"
 
+[context.production]
+command = "npm run validate:payments:production && npm run build"
+
 [[context.production.plugins]]
 package = "./netlify/plugins/indexnow"
 

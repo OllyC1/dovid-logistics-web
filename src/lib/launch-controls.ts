@@ -11,5 +11,9 @@ export function assistedBookingsEnabled() {
 }
 
 export function assertPaystackKeyIsAllowed(secretKey: string) {
-  if (!livePaymentsEnabled() && !secretKey.startsWith("sk_test_")) throw new Error("A Paystack test secret key is required while live payments are disabled");
+  if (livePaymentsEnabled()) {
+    if (!secretKey.startsWith("sk_live_")) throw new Error("A Paystack live secret key is required while live payments are enabled");
+    return;
+  }
+  if (!secretKey.startsWith("sk_test_")) throw new Error("A Paystack test secret key is required while live payments are disabled");
 }

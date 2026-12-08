@@ -15,6 +15,7 @@
     "test:email:local:supabase": "node scripts/run-local-auth-email-e2e.mjs",
     "validate:maps": "node scripts/validate-google-maps.mjs",
     "validate:maps:browser": "node scripts/validate-google-maps-browser.mjs",
+    "validate:payments:production": "node scripts/validate-production-payment-env.mjs",
     "indexnow:submit": "node scripts/indexnow/submit.mjs",
     "staff:bootstrap": "node --env-file=.env.local scripts/invite-initial-super-admin.mjs"
   },

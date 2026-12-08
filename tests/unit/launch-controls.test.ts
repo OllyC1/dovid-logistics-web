@@ -34,4 +34,11 @@ describe("launch controls", () => {
     expect(() => assertPaystackKeyIsAllowed("sk_live_example")).toThrow("A Paystack test secret key is required");
     expect(() => assertPaystackKeyIsAllowed("not-a-paystack-key")).toThrow("A Paystack test secret key is required");
   });
+
+  it("requires a live Paystack key after live payments are explicitly enabled", () => {
+    process.env.ENABLE_LIVE_PAYMENTS = "true";
+    expect(() => assertPaystackKeyIsAllowed("sk_live_example")).not.toThrow();
+    expect(() => assertPaystackKeyIsAllowed("sk_test_example")).toThrow("A Paystack live secret key is required");
+    expect(() => assertPaystackKeyIsAllowed("not-a-paystack-key")).toThrow("A Paystack live secret key is required");
+  });
 });
