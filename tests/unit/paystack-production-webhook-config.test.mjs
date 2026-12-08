@@ -28,7 +28,7 @@ describe("Paystack production webhook configuration", () => {
     expect(JSON.parse(updateRequest[1].body)).toEqual({
       name: "Dovid Logistics production payments",
       url: PAYSTACK_PRODUCTION_WEBHOOK_URL,
-      events: PAYSTACK_PAYMENT_EVENTS,
+      events: ["*"],
       enabled: true,
     });
   });
@@ -41,6 +41,17 @@ describe("Paystack production webhook configuration", () => {
 
     await expect(configureProductionPaystackWebhook(environment, fetchImplementation)).resolves.toEqual({ skipped: false, action: "created", pingStatus: 204 });
     expect(fetchImplementation.mock.calls[1][0]).toBe("https://api.paystack.co/integration/webhooks/endpoints");
+    expect(JSON.parse(fetchImplementation.mock.calls[1][1].body).events).toEqual(["*"]);
+  });
+
+  it("declares every payment event the application handles", () => {
+    expect(PAYSTACK_PAYMENT_EVENTS).toEqual(expect.arrayContaining([
+      "charge.success",
+      "charge.failed",
+      "refund.processed",
+      "charge.dispute.create",
+      "charge.dispute.resolve",
+    ]));
   });
 
   it("fails closed when Paystack cannot deliver the signed ping", async () => {

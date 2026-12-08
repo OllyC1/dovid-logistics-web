@@ -39,7 +39,7 @@ async function paystackRequest(path, options, secretKey, fetchImplementation) {
     throw new Error("Paystack webhook configuration returned an invalid response.");
   }
   if (!response.ok || body?.status !== true) {
-    throw new Error(`Paystack webhook configuration failed (HTTP ${response.status}).`);
+    throw new Error(`Paystack webhook configuration ${options.method} ${path.split("?")[0]} failed (HTTP ${response.status}).`);
   }
   return body;
 }
@@ -73,7 +73,7 @@ export async function configureProductionPaystackWebhook(environment = process.e
       body: {
         name: "Dovid Logistics production payments",
         url: PAYSTACK_PRODUCTION_WEBHOOK_URL,
-        events: PAYSTACK_PAYMENT_EVENTS,
+        events: ["*"],
         enabled: true,
       },
     }, secretKey, fetchImplementation);
@@ -85,7 +85,7 @@ export async function configureProductionPaystackWebhook(environment = process.e
       body: {
         name: "Dovid Logistics production payments",
         url: PAYSTACK_PRODUCTION_WEBHOOK_URL,
-        events: PAYSTACK_PAYMENT_EVENTS,
+        events: ["*"],
       },
     }, secretKey, fetchImplementation);
     endpoint = created.data;
