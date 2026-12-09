@@ -46,7 +46,7 @@ export function Header() {
   if (isWorkspacePath(pathname)) return null;
 
   return <>
-    <header className="sticky top-0 z-50 border-b border-navy/8 bg-white/92 backdrop-blur-xl">
+    <header data-public-site-chrome className="sticky top-0 z-50 border-b border-navy/8 bg-white/92 backdrop-blur-xl">
       <div className="container flex h-20 items-center justify-between gap-6">
         <Link href="/" aria-label="Dovid Logistics home">
           <Image className="h-auto w-[150px] sm:w-[180px]" src="/brand/dovid-primary.svg" alt="Dovid Logistics" {...logoDimensions} priority />

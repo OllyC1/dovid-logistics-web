@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   icons: { icon: "/brand/dovid-app-icon.svg", apple: "/brand/dovid-app-icon-512.png" }
 };
 
-export const viewport: Viewport = { colorScheme: "light", themeColor: "#0B1F44", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { colorScheme: "light", themeColor: "#0B1F44", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 const structuredData = createSiteStructuredData();
 const productionMeasurementEnabled = isIndexableProductionDeployment();

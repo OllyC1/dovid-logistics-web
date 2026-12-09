@@ -21,6 +21,7 @@ export const config = {
     "/admin/:path*",
     "/rider/:path*",
     "/staff/:path*",
+    "/login",
     "/reset-password",
     "/api/admin/:path*",
     "/api/customer/:path*",

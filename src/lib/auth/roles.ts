@@ -24,7 +24,7 @@ export async function getAuthenticatedRole() {
   if (!profile) return null;
   const staffRole = membership?.staff_role as StaffRole | undefined;
   const staffStatus = membership?.status as StaffStatus | undefined;
-  const currentAal = assurance?.currentLevel === "aal2" ? "aal2" : "aal1";
+  const currentAal = assurance?.currentLevel === "aal2" ? "aal2" as const : "aal1" as const;
   const role = resolveTrustedAppRole(staffRole ?? null, staffStatus ?? null, currentAal);
   return {
     user,

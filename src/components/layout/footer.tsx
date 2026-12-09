@@ -19,7 +19,7 @@ export function Footer() {
   const pathname = usePathname();
   if (isWorkspacePath(pathname)) return null;
 
-  return <footer className="bg-navy text-white">
+  return <footer data-public-site-chrome className="bg-navy text-white">
     <div className="container grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]">
       <div className="max-w-sm">
         <Image className="h-[58px] w-[190px]" src="/brand/dovid-reverse.svg" alt="Dovid Logistics" width={195} height={60} />

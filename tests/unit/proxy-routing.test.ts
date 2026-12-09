@@ -28,6 +28,7 @@ describe("Supabase session refresh routing", () => {
   });
 
   it.each([
+    "/login",
     "/account",
     "/account/orders",
     "/admin/team",

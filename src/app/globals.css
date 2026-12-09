@@ -42,4 +42,15 @@ h1, h2, h3, h4 { font-family: var(--font-display); }
   main[data-workspace-content] button { overflow-wrap: anywhere; }
 }
 @media (min-width: 640px) { html { scroll-behavior: smooth; } .container { width: min(100% - 2rem, 1180px); } }
+@media (display-mode: standalone) {
+  [data-public-site-chrome] { display: none !important; }
+  body { min-height: 100dvh; }
+  main#main { min-height: 100dvh; }
+  [data-auth-shell] {
+    min-height: 100dvh;
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  [data-auth-card] { border: 0; box-shadow: none; }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
