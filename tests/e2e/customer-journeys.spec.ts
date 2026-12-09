@@ -64,9 +64,11 @@ test("customer can choose suggested addresses, see maps and complete booking",as
   await page.getByRole("button",{name:"Continue to payment"}).click();
   await page.getByLabel("Who will pay?").selectOption("receiver_before_delivery");
   await expect.poll(()=>quoteRequests.at(-1)?.payer).toBe("receiver_before_delivery");
+  await expect(page.getByText("assign a rider only after payment is verified",{exact:false})).toBeVisible();
   await expect(page.getByRole("button",{name:"Confirm delivery"})).toBeEnabled();
   await page.getByLabel("Who will pay?").selectOption("receiver_at_delivery");
   await expect.poll(()=>quoteRequests.at(-1)?.payer).toBe("receiver_at_delivery");
+  await expect(page.getByText("A rider may be assigned before payment",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"Confirm delivery"}).click();
   await expect(page).toHaveURL(/\/mock-guest-order/);
   expect(createdOrder).toMatchObject({payer:"receiver_at_delivery",quoteId:"quote-3"});

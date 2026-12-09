@@ -9,6 +9,10 @@ const refinementMigration = readFileSync(
   "supabase/migrations/20261126082915_refine_sender_dispatch_clearance_transition.sql",
   "utf8"
 );
+const receiverBeforeDeliveryMigration = readFileSync(
+  "supabase/migrations/20261209174919_gate_receiver_before_delivery_dispatch_on_verified_payment.sql",
+  "utf8"
+);
 const orderRoute = readFileSync("src/app/api/orders/route.ts", "utf8");
 
 describe("payment-gated dispatch contract", () => {
@@ -44,6 +48,34 @@ describe("payment-gated dispatch contract", () => {
     );
     expect(refinementMigration).toContain(
       "revoke all on function private.enforce_sender_dispatch_payment_clearance()\n  from public, anon, authenticated"
+    );
+  });
+
+  it("keeps every prepaid payer unassigned until verified payment", () => {
+    expect(receiverBeforeDeliveryMigration).toContain("target_payer in ('sender','receiver_before_delivery')");
+    expect(receiverBeforeDeliveryMigration).toContain("payer_requires_verified_payment_before_dispatch(selected_order.payer)");
+    expect(receiverBeforeDeliveryMigration).toContain("not public.order_has_verified_payment_clearance(selected_order.id)");
+    expect(receiverBeforeDeliveryMigration).toContain("prepaid_dispatch_clearance_on_insert");
+    expect(receiverBeforeDeliveryMigration).toContain("prepaid_dispatch_clearance_on_update");
+  });
+
+  it("assigns prepaid orders only after genuine settlement while leaving pay-on-delivery eligible", () => {
+    expect(receiverBeforeDeliveryMigration).toContain("auto_assign_prepaid_order_after_payment");
+    expect(receiverBeforeDeliveryMigration).toContain("old.payment_status is distinct from 'paid'");
+    expect(receiverBeforeDeliveryMigration).toContain("perform public.auto_assign_delivery_order(new.id)");
+    expect(receiverBeforeDeliveryMigration).toContain("dispatch.auto_assignment_failed_after_prepaid_payment");
+    expect(receiverBeforeDeliveryMigration).not.toContain("target_payer in ('sender','receiver_before_delivery','receiver_at_delivery')");
+  });
+
+  it("keeps the corrected dispatch functions unavailable to browser roles", () => {
+    expect(receiverBeforeDeliveryMigration).toContain(
+      "revoke all on function private.payer_requires_verified_payment_before_dispatch(public.payer_type)\n  from public,anon,authenticated"
+    );
+    expect(receiverBeforeDeliveryMigration).toContain(
+      "revoke all on function private.enforce_prepaid_dispatch_payment_clearance()\n  from public,anon,authenticated"
+    );
+    expect(receiverBeforeDeliveryMigration).toContain(
+      "revoke all on function public.auto_assign_delivery_order(uuid)\n  from public,anon,authenticated"
     );
   });
 });
