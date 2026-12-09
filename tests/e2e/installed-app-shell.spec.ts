@@ -25,4 +25,8 @@ test("installed Android app manifest points to a mobile-safe shared login shell"
   expect(dimensions.viewport).toBe(testInfo.project.name === "mobile-375" ? 375 : 390);
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport);
+
+  await page.goto("/login?signedOut=1");
+  await expect(page.getByRole("status")).toContainText("securely logged out");
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
 });

@@ -44,6 +44,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); }
 @media (min-width: 640px) { html { scroll-behavior: smooth; } .container { width: min(100% - 2rem, 1180px); } }
 @media (display-mode: standalone) {
   [data-public-site-chrome] { display: none !important; }
+  [data-standalone-home] { display: none !important; }
   body { min-height: 100dvh; }
   main#main { min-height: 100dvh; }
   [data-auth-shell] {

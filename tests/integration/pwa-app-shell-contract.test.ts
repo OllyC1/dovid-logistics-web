@@ -9,6 +9,8 @@ const proxy = readFileSync("src/proxy.ts", "utf8");
 const header = readFileSync("src/components/layout/header.tsx", "utf8");
 const footer = readFileSync("src/components/layout/footer.tsx", "utf8");
 const pushWorker = readFileSync("public/push-sw.js", "utf8");
+const homePage = readFileSync("src/app/page.tsx", "utf8");
+const standaloneEntry = readFileSync("src/components/pwa/standalone-app-entry.tsx", "utf8");
 
 describe("installable Dovid application shell", () => {
   it("opens every installed app at the shared secure login entry", () => {
@@ -33,6 +35,9 @@ describe("installable Dovid application shell", () => {
     expect(footer).toContain("data-public-site-chrome");
     expect(authLayout).toContain("data-auth-shell");
     expect(authLayout).toContain("data-auth-card");
+    expect(globalStyles).toContain("[data-standalone-home] { display: none !important; }");
+    expect(homePage).toContain("<StandaloneAppEntry />");
+    expect(standaloneEntry).toContain('router.replace("/login")');
   });
 
   it("keeps Android push delivery independent of an open or active browser page", () => {

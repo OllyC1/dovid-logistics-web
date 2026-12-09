@@ -57,7 +57,7 @@ describe("role-specific authentication and navigation", () => {
     expect(button).toContain("<Link className={buttonClasses(className, variant)} href={href} {...props}>");
     expect(logoutButton).toContain('pending ? "Signing out…" : "Log out"');
     expect(loginActions).toContain('supabase.auth.signOut({ scope: "local" })');
-    expect(loginActions).toContain('redirect(signedOut ? "/?signedOut=1" : "/?signOutError=1")');
+    expect(loginActions).toContain('redirect(signedOut ? "/login?signedOut=1" : "/login?signOutError=1", RedirectType.replace)');
     expect(signedOutNotice).toContain("You’re signed out. See you again soon.");
   });
 

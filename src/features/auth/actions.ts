@@ -1,6 +1,6 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
@@ -73,5 +73,5 @@ export async function logoutAction() {
     const { error } = await supabase.auth.signOut({ scope: "local" });
     signedOut = !error;
   } catch {}
-  redirect(signedOut ? "/?signedOut=1" : "/?signOutError=1");
+  redirect(signedOut ? "/login?signedOut=1" : "/login?signOutError=1", RedirectType.replace);
 }
