@@ -52,8 +52,10 @@ describe("direct public guest booking", () => {
     expect(guestPage).toContain("guest_booking");
   });
 
-  it("keeps payer selection out of repricing but binds the quoted payer at order creation", () => {
-    expect(booking).toContain('onChange={set("payer", false)}');
+  it("refreshes the secure quote when the payer changes and binds that payer at order creation", () => {
+    expect(booking).toContain('onChange={updatePaymentChoice("payer")}');
+    expect(booking).toContain('void requestQuote(4, undefined, { [key]: value })');
+    expect(booking).toContain("quote.payer !== draft.payer");
     expect(hardeningMigration).not.toContain("request_payload->>'payer' is distinct");
     expect(quoteBindingMigration).toContain("coalesce(selected_quote.request_payload->>'payer','sender') is distinct from booking_payload->>'payer'");
     expect(guestPayment).toContain("receipt_email");

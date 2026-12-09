@@ -13,6 +13,8 @@ type Draft = Record<string, string>;
 type CustomerQuote = {
   quoteId: string;
   guestQuoteToken?: string;
+  payer: string;
+  paymentMethod: string;
   distanceMeters: number;
   customerTotalKobo: number;
   currency: string;
@@ -146,7 +148,8 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
     coordinates: { latitude: Number(stop.latitude), longitude: Number(stop.longitude) }
   }));
 
-  async function requestQuote(nextStep = 3, explicitApprovalReference?: string) {
+  async function requestQuote(nextStep = 3, explicitApprovalReference?: string, draftOverrides: Draft = {}) {
+    const quoteDraft = { ...draft, ...draftOverrides };
     setPending(true);
     setMessage("");
     setManualAssistance(null);
@@ -156,25 +159,25 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          pickupAddress: draft.pickupAddress,
-          pickupCoordinates: { latitude: Number(draft.pickupLatitude), longitude: Number(draft.pickupLongitude) },
-          deliveryAddress: draft.deliveryAddress,
-          deliveryCoordinates: { latitude: Number(draft.deliveryLatitude), longitude: Number(draft.deliveryLongitude) },
-          packageCategory: draft.packageCategory,
-          packageSize: draft.packageSize,
-          serviceLevel: draft.serviceLevel,
-          paymentMethod: draft.paymentMethod,
-          payer: draft.payer,
-          promotionCode: draft.promotionCode.trim() || undefined,
+          pickupAddress: quoteDraft.pickupAddress,
+          pickupCoordinates: { latitude: Number(quoteDraft.pickupLatitude), longitude: Number(quoteDraft.pickupLongitude) },
+          deliveryAddress: quoteDraft.deliveryAddress,
+          deliveryCoordinates: { latitude: Number(quoteDraft.deliveryLatitude), longitude: Number(quoteDraft.deliveryLongitude) },
+          packageCategory: quoteDraft.packageCategory,
+          packageSize: quoteDraft.packageSize,
+          serviceLevel: quoteDraft.serviceLevel,
+          paymentMethod: quoteDraft.paymentMethod,
+          payer: quoteDraft.payer,
+          promotionCode: quoteDraft.promotionCode.trim() || undefined,
           guestBooking: true,
-          senderName: draft.senderName || undefined,
-          senderPhone: draft.senderPhone || undefined,
-          notificationEmail: draft.notificationEmail || undefined,
-          recipientName: draft.recipientName || undefined,
-          recipientPhone: draft.recipientPhone || undefined,
-          scheduledAt: draft.scheduledAt ? new Date(draft.scheduledAt).toISOString() : undefined,
+          senderName: quoteDraft.senderName || undefined,
+          senderPhone: quoteDraft.senderPhone || undefined,
+          notificationEmail: quoteDraft.notificationEmail || undefined,
+          recipientName: quoteDraft.recipientName || undefined,
+          recipientPhone: quoteDraft.recipientPhone || undefined,
+          scheduledAt: quoteDraft.scheduledAt ? new Date(quoteDraft.scheduledAt).toISOString() : undefined,
           additionalStops: serializedStops,
-          oversized: draft.oversized === "true",
+          oversized: quoteDraft.oversized === "true",
           approvalReference: explicitApprovalReference || approvalReference || manualAssistance?.reference || undefined,
           approvalToken: approvalAccessToken || manualAssistance?.continuationToken || undefined
         })
@@ -188,7 +191,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         setMessage(body.message ?? "This route needs confirmation from our dispatch team.");
         return;
       }
-      setQuote(body);
+      setQuote({ ...body, payer: quoteDraft.payer, paymentMethod: quoteDraft.paymentMethod });
       trackAnalyticsEvent("quote_received", { source: "booking", value: body.customerTotalKobo / 100, currency: "NGN" });
       setMessage(body.message ?? "Great! We can check delivery availability for this route.");
       setStep(nextStep);
@@ -199,8 +202,22 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
     }
   }
 
+  function updatePaymentChoice(key: "payer" | "paymentMethod") {
+    return (event: React.ChangeEvent<HTMLSelectElement>) => {
+      const value = event.target.value;
+      setDraft(current => ({ ...current, [key]: value }));
+      setQuote(null);
+      void requestQuote(4, undefined, { [key]: value });
+    };
+  }
+
   async function confirmOrder() {
     if (!quote) return;
+    if (quote.payer !== draft.payer || quote.paymentMethod !== draft.paymentMethod || new Date(quote.expiresAt) <= new Date()) {
+      setQuote(null);
+      await requestQuote(4);
+      return;
+    }
     setPending(true);
     setMessage("");
     const idempotencyKey = crypto.randomUUID();
@@ -287,7 +304,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         </> : null}
         {step === 2 ? <><div className="grid gap-4 sm:grid-cols-2"><Field label="Your name" required autoComplete="name" value={draft.senderName} onChange={set("senderName", false)} /><Field label="Your phone number" required type="tel" autoComplete="tel" value={draft.senderPhone} onChange={set("senderPhone", false)} /></div><Field label="Email for delivery updates (optional)" type="email" value={draft.notificationEmail} onChange={set("notificationEmail", false)} autoComplete="email" placeholder="you@example.com" /><div className="grid gap-4 sm:grid-cols-2"><Field label="Receiver's name" required value={draft.recipientName} onChange={set("recipientName", false)} /><Field label="Receiver's phone number" required type="tel" value={draft.recipientPhone} onChange={set("recipientPhone", false)} /></div><p className="rounded-2xl bg-cloud p-4 text-sm leading-6 text-slate">If you add an email, we use it for approval, payment and delivery updates. Phone numbers remain important because the rider may need to call the sender or receiver.</p>{!contactReady ? <p className="text-sm font-semibold text-slate">Add valid sender and receiver names and phone numbers before seeing the price.</p> : null}</> : null}
         {step === 3 ? quote ? <div className="grid gap-4"><RouteMapPreview mapsKey={mapsKey} encodedPolyline={quote.routePolyline} pickup={{ address: draft.pickupAddress, latitude: Number(draft.pickupLatitude), longitude: Number(draft.pickupLongitude) }} destination={{ address: draft.deliveryAddress, latitude: Number(draft.deliveryLatitude), longitude: Number(draft.deliveryLongitude) }} stops={serializedStops.map(stop => ({ address: stop.address, latitude: stop.coordinates.latitude, longitude: stop.coordinates.longitude }))} /><div className="rounded-3xl bg-cloud p-6"><p className="text-sm text-slate">Journey</p><p className="mt-1 font-bold text-navy">{draft.pickupAddress} → {draft.deliveryAddress}</p><p className="mt-4 text-sm text-slate">Distance</p><p className="font-bold text-navy">{(quote.distanceMeters / 1000).toFixed(1)} km</p><p className="mt-4 text-sm text-slate">Your delivery price</p><p className="text-3xl font-extrabold text-orange">{formatMoney(quote.customerTotalKobo, quote.currency)}</p>{quote.includedCharges.map(charge => <div key={charge.label} className="mt-2 flex justify-between text-sm text-slate"><span>{charge.label}</span><span>{formatMoney(charge.amountKobo, quote.currency)}</span></div>)}</div><p className="text-sm leading-6 text-slate">This price includes the route and delivery option you chose. It is held until {new Date(quote.expiresAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}.</p></div> : <p className="text-slate">Complete the previous steps to see your price.</p> : null}
-        {step === 4 ? <><label className="grid gap-2 text-sm font-semibold text-navy">Who will pay?<select className="min-h-12 rounded-2xl border border-slate/25 px-4" value={draft.payer} onChange={set("payer", false)}><option value="sender">I will pay</option><option value="receiver_before_delivery">The receiver will pay before delivery</option><option value="receiver_at_delivery">The receiver will pay when it arrives</option></select></label><label className="grid gap-2 text-sm font-semibold text-navy">How would you like to pay?<select className="min-h-12 rounded-2xl border border-slate/25 px-4" value={draft.paymentMethod} onChange={set("paymentMethod", false)}><option value="online">Pay online</option><option value="bank_transfer">Pay by bank transfer</option></select></label><p className="rounded-2xl bg-cloud p-4 text-sm leading-6 text-slate">Your quoted delivery price does not change when the payer changes. The payer receives a secure payment link; riders never collect cash directly.</p></> : null}
+        {step === 4 ? <><label className="grid gap-2 text-sm font-semibold text-navy">Who will pay?<select className="min-h-12 rounded-2xl border border-slate/25 px-4" value={draft.payer} onChange={updatePaymentChoice("payer")} disabled={pending}><option value="sender">I will pay</option><option value="receiver_before_delivery">The receiver will pay before delivery</option><option value="receiver_at_delivery">The receiver will pay when it arrives</option></select></label><label className="grid gap-2 text-sm font-semibold text-navy">How would you like to pay?<select className="min-h-12 rounded-2xl border border-slate/25 px-4" value={draft.paymentMethod} onChange={updatePaymentChoice("paymentMethod")} disabled={pending}><option value="online">Pay online</option><option value="bank_transfer">Pay by bank transfer</option></select></label>{quote ? <p className="rounded-2xl border border-navy/10 bg-white p-4 text-sm text-slate" aria-live="polite">Secure delivery price: <strong className="text-navy">{formatMoney(quote.customerTotalKobo, quote.currency)}</strong></p> : <p className="rounded-2xl bg-cloud p-4 text-sm font-semibold text-navy" role="status">{pending ? "Securing your updated payment choice…" : "Refresh the secure price before confirming this delivery."}</p>}<p className="rounded-2xl bg-cloud p-4 text-sm leading-6 text-slate">Your quoted delivery price does not change when the payer changes. The payer receives a secure payment link; riders never collect cash directly.</p></> : null}
         {message ? <p role={manualAssistance ? "status" : "alert"} className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{message}</p> : null}
         {manualAssistance ? <section className="grid gap-3 rounded-2xl border border-orange/30 bg-orange/5 p-4" aria-label="Contact dispatch">
           <div><p className="font-extrabold text-navy">{manualAssistance.state === "rejected" ? "Dispatch could not approve this route" : "Dispatch is checking this route"}</p><p className="mt-1 text-sm leading-6 text-slate">Request <strong className="text-navy">{manualAssistance.reference}</strong>. {manualAssistance.state === "rejected" ? "Contact us if the route, pickup time or parcel details have changed." : "Keep this page open and it will continue automatically after approval. No order, rider assignment or payment exists yet."}</p></div>
@@ -299,7 +316,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
           {manualAssistance.state !== "rejected" ? <Button type="button" disabled={pending} onClick={() => requestQuote(3)}>{pending ? "Checking approval…" : "Check approval and continue"}</Button> : null}
         </section> : null}
       </div>
-      <div className="mt-8 flex flex-wrap justify-between gap-3"><Button variant="ghost" disabled={step === 0 || pending} onClick={() => setStep(current => current - 1)}><ChevronLeft className="mr-2 size-4" />Back</Button>{step < 2 ? <Button disabled={pending || (step === 0 && !routeReady)} onClick={() => setStep(current => current + 1)}>Continue<ChevronRight className="ml-2 size-4" /></Button> : null}{step === 2 ? <Button disabled={pending || !allLocationsReady || !contactReady} onClick={() => requestQuote(3)}>{pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}See my price</Button> : null}{step === 3 ? <Button disabled={!quote} onClick={() => setStep(4)}>Continue to payment<ChevronRight className="ml-2 size-4" /></Button> : null}{step === 4 && quote ? <Button disabled={pending} onClick={confirmOrder}>{pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}{draft.payer === "sender" ? "Create delivery and pay" : "Confirm delivery"}</Button> : null}</div>
+      <div className="mt-8 flex flex-wrap justify-between gap-3"><Button variant="ghost" disabled={step === 0 || pending} onClick={() => setStep(current => current - 1)}><ChevronLeft className="mr-2 size-4" />Back</Button>{step < 2 ? <Button disabled={pending || (step === 0 && !routeReady)} onClick={() => setStep(current => current + 1)}>Continue<ChevronRight className="ml-2 size-4" /></Button> : null}{step === 2 ? <Button disabled={pending || !allLocationsReady || !contactReady} onClick={() => requestQuote(3)}>{pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}See my price</Button> : null}{step === 3 ? <Button disabled={!quote} onClick={() => setStep(4)}>Continue to payment<ChevronRight className="ml-2 size-4" /></Button> : null}{step === 4 && quote ? <Button disabled={pending} onClick={confirmOrder}>{pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}{draft.payer === "sender" ? "Create delivery and pay" : "Confirm delivery"}</Button> : null}{step === 4 && !quote ? <Button disabled={pending} onClick={() => requestQuote(4)}>{pending ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}Refresh secure price</Button> : null}</div>
     </section>
   </div>;
 }

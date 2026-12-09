@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { hashAssistedSecret } from "@/features/assisted-bookings/security";
+import { getBookingCreationFailure } from "@/features/orders/booking-error";
 import { bookingSchema } from "@/features/orders/validation";
 import { publicBookingsEnabled } from "@/lib/launch-controls";
 import { takeRateLimit } from "@/lib/server/rate-limit";
@@ -56,5 +57,13 @@ export async function POST(request: NextRequest) {
       guest_access_token: guestAccessToken,
       guest_order_url: `/guest/orders/${guestAccessToken}`,
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Booking could not be created" }, { status: 400 }); }
+  } catch (error) {
+    const failure = getBookingCreationFailure(error);
+    const databaseError = error && typeof error === "object" ? error as { code?: unknown; message?: unknown } : null;
+    console.error("Booking creation failed", {
+      code: typeof databaseError?.code === "string" ? databaseError.code : "unknown",
+      message: typeof databaseError?.message === "string" ? databaseError.message : "unknown",
+    });
+    return NextResponse.json({ error: failure.message }, { status: failure.status });
+  }
 }

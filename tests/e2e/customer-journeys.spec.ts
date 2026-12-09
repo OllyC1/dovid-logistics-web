@@ -18,6 +18,8 @@ test("public routes render metadata and a clear page heading",async({page})=>{
 
 test("customer can choose suggested addresses, see maps and complete booking",async({page},testInfo)=>{
   test.skip(!testInfo.project.name.startsWith("mobile"),"The customer route review is mobile-first");
+  const quoteRequests:Array<{payer:string;paymentMethod:string}>=[];
+  let createdOrder:{payer:string;quoteId:string}|null=null;
   await page.route("https://maps.googleapis.com/maps/api/js**",route=>route.abort());
   await page.route("**/api/maps/places**",route=>{
     const url=new URL(route.request().url());
@@ -28,11 +30,17 @@ test("customer can choose suggested addresses, see maps and complete booking",as
     const pickup=url.pathname.endsWith("pickup-place");
     return route.fulfill({contentType:"application/json",body:JSON.stringify({address:pickup?"Bodija, Ibadan, Nigeria":"Ring Road, Ibadan, Nigeria",coordinates:pickup?{latitude:7.435,longitude:3.91}:{latitude:7.36,longitude:3.875}})});
   });
-  await page.route("**/api/delivery/quotes",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({quoteId:"quote-1",distanceMeters:5200,routePolyline:"_p~iF~ps|U_ulLnnqC_mqNvxq`@",customerTotalKobo:230000,currency:"NGN",includedCharges:[{label:"Standard delivery",amountKobo:230000}],expiresAt:new Date(Date.now()+600000).toISOString()})}));
+  await page.route("**/api/delivery/quotes",route=>{
+    const request=route.request().postDataJSON() as {payer:string;paymentMethod:string};
+    quoteRequests.push(request);
+    return route.fulfill({contentType:"application/json",body:JSON.stringify({quoteId:`quote-${quoteRequests.length}`,guestQuoteToken:`token-${quoteRequests.length}`,distanceMeters:5200,routePolyline:"_p~iF~ps|U_ulLnnqC_mqNvxq`@",customerTotalKobo:230000,currency:"NGN",includedCharges:[{label:"Standard delivery",amountKobo:230000}],expiresAt:new Date(Date.now()+600000).toISOString()})});
+  });
   await page.route("**/api/delivery/quotes/quote-1/confirm",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({confirmed:true})}));
-  await page.route("**/api/orders",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({order_id:"order-1",order_reference:"DOV-E2E"})}));
-  await page.route("**/api/payments/initialize",route=>route.fulfill({contentType:"application/json",body:JSON.stringify({checkoutUrl:"http://127.0.0.1:3000/mock-checkout-sender"})}));
-  await page.route("**/mock-checkout-sender",route=>route.fulfill({contentType:"text/html",body:"<h1>Dovid sender checkout</h1>"}));
+  await page.route("**/api/orders",route=>{
+    createdOrder=route.request().postDataJSON() as {payer:string;quoteId:string};
+    return route.fulfill({contentType:"application/json",body:JSON.stringify({order_id:"order-1",order_reference:"DOV-E2E",guest_order_url:"/mock-guest-order"})});
+  });
+  await page.route("**/mock-guest-order",route=>route.fulfill({contentType:"text/html",body:"<h1>Receiver-paid delivery created</h1>"}));
 
   await page.goto("/book");
   await page.getByLabel("Where should we collect the parcel?").fill("Bodija");
@@ -54,8 +62,15 @@ test("customer can choose suggested addresses, see maps and complete booking",as
   const width=await page.evaluate(()=>({viewport:window.innerWidth,document:document.documentElement.scrollWidth}));
   expect(width.document).toBeLessThanOrEqual(width.viewport);
   await page.getByRole("button",{name:"Continue to payment"}).click();
-  await page.getByRole("button",{name:"Create delivery and pay"}).click();
-  await expect(page).toHaveURL(/\/mock-checkout-sender/);
+  await page.getByLabel("Who will pay?").selectOption("receiver_before_delivery");
+  await expect.poll(()=>quoteRequests.at(-1)?.payer).toBe("receiver_before_delivery");
+  await expect(page.getByRole("button",{name:"Confirm delivery"})).toBeEnabled();
+  await page.getByLabel("Who will pay?").selectOption("receiver_at_delivery");
+  await expect.poll(()=>quoteRequests.at(-1)?.payer).toBe("receiver_at_delivery");
+  await page.getByRole("button",{name:"Confirm delivery"}).click();
+  await expect(page).toHaveURL(/\/mock-guest-order/);
+  expect(createdOrder).toMatchObject({payer:"receiver_at_delivery",quoteId:"quote-3"});
+  expect(quoteRequests).toHaveLength(3);
 });
 
 test("tracking form resolves a public status without exposing private details",async({page},testInfo)=>{
