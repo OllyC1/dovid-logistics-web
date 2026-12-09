@@ -127,6 +127,9 @@ export async function markAllNotificationsReadAction(_: AccountState, formData: 
     if (error) throw error;
     revalidatePath("/account");
     revalidatePath("/account/notifications");
+    revalidatePath("/staff/notifications");
+    revalidatePath("/admin/notifications");
+    revalidatePath("/rider/notifications");
     return { success: "All updates marked as read." };
   } catch {
     return { error: "We could not update your notifications. Please try again." };
