@@ -84,7 +84,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
         setAdditionalStops(restoredStops);
         setApprovalReference(String(body.reference ?? ""));
         setApprovalAccessToken(approvalToken);
-        if (body.status === "approved") { setStep(2); setMessage("Dispatch approved this route. Check the saved contact details, then continue to your confirmed price and payment choice."); }
+        if (body.status === "approved") { const approvedPrice = typeof body.approvedAmountMinor === "number" ? ` at ${formatMoney(body.approvedAmountMinor, body.approvedCurrency ?? "NGN")}` : ""; setStep(2); setMessage(`Dispatch approved this route${approvedPrice}. Check the saved details, then review and accept the secure quote before payment or rider assignment.`); }
         else if (body.status === "rejected") setMessage(body.reviewReason ?? "Dispatch could not approve this route.");
         else setMessage("Dispatch is still reviewing this route. Keep this page open; it updates automatically.");
       })
@@ -100,7 +100,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
       void fetch(`/api/delivery/availability/${encodeURIComponent(token)}`, { cache: "no-store" })
         .then(async (response) => response.ok ? response.json() : null)
         .then((body) => {
-          if (body?.status === "approved") { setApprovalReference(String(body.reference)); setApprovalAccessToken(token); setManualAssistance(null); setStep(2); setMessage("Dispatch approved this route. Check your contact details, then continue to your confirmed price."); }
+          if (body?.status === "approved") { const approvedPrice = typeof body.approvedAmountMinor === "number" ? ` at ${formatMoney(body.approvedAmountMinor, body.approvedCurrency ?? "NGN")}` : ""; setApprovalReference(String(body.reference)); setApprovalAccessToken(token); setManualAssistance(null); setStep(2); setMessage(`Dispatch approved this route${approvedPrice}. Check your details, then review and accept the secure quote.`); }
           if (body?.status === "rejected") { setManualAssistance((current) => current ? { ...current, state: "rejected" } : current); setMessage(body.reviewReason ?? "Dispatch could not approve this route."); }
         })
         .catch(() => undefined);
@@ -165,6 +165,7 @@ export function BookingWizard({ approvalToken, mapsKey }: { approvalToken?: stri
           deliveryCoordinates: { latitude: Number(quoteDraft.deliveryLatitude), longitude: Number(quoteDraft.deliveryLongitude) },
           packageCategory: quoteDraft.packageCategory,
           packageSize: quoteDraft.packageSize,
+          packageDescription: quoteDraft.packageDescription.trim() || undefined,
           serviceLevel: quoteDraft.serviceLevel,
           paymentMethod: quoteDraft.paymentMethod,
           payer: quoteDraft.payer,

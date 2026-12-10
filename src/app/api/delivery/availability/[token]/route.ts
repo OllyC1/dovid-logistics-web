@@ -23,12 +23,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     .maybeSingle();
   if (!access || new Date(access.expires_at) <= new Date()) return NextResponse.json({ error: "This continuation link has expired. Please contact dispatch with your request reference." }, { status: 410 });
   const { data: availability } = await admin.from("delivery_availability_requests")
-    .select("reference_code,status,review_reason,request_payload")
+    .select("reference_code,status,review_reason,request_payload,approved_amount_minor,approved_currency,approval_price_mode")
     .eq("id", access.availability_request_id)
     .maybeSingle();
   if (!availability) return NextResponse.json({ error: "This delivery request is no longer available." }, { status: 404 });
   await admin.from("availability_request_access_tokens").update({ last_used_at: new Date().toISOString() }).eq("id", access.id);
   const stored = (availability.request_payload ?? {}) as Record<string, unknown>;
   const requestPayload = Object.fromEntries(allowedPayloadKeys.filter((key) => key in stored).map((key) => [key, stored[key]]));
-  return NextResponse.json({ reference: availability.reference_code, status: availability.status, reviewReason: availability.review_reason, requestPayload }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ reference: availability.reference_code, status: availability.status, reviewReason: availability.review_reason, requestPayload, approvedAmountMinor: availability.approved_amount_minor, approvedCurrency: availability.approved_currency, approvalPriceMode: availability.approval_price_mode }, { headers: { "Cache-Control": "no-store" } });
 }

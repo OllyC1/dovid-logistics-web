@@ -108,7 +108,7 @@ export type InternalQuoteBreakdown = {
   estimatedProfitKobo: MoneyKobo;
   estimatedOperatingMarginBps: number;
   totalOperationalDistanceMeters: number;
-  pricingReason: "RATE_CARD" | "VERIFIED_MARKET_TARGET" | "PROFITABILITY_FLOOR" | "APPROVED_PROMOTION";
+  pricingReason: "RATE_CARD" | "VERIFIED_MARKET_TARGET" | "PROFITABILITY_FLOOR" | "APPROVED_PROMOTION" | "OPERATIONALLY_APPROVED_PRICE";
   flags: string[];
 };
 

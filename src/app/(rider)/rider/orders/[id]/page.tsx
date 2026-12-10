@@ -7,13 +7,14 @@ import { ReceiverPaymentLink } from "@/components/rider/receiver-payment-link";
 import { requireRole } from "@/lib/auth/roles";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { DeliveryStatus, PaymentStatus } from "@/types/domain";
+import { formatScheduledPickup, getDispatchPriority } from "@/features/dispatch/priority";
 
 export default async function RiderOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase } = await requireRole(["rider", "admin"]);
   const { data: order } = await supabase
     .from("delivery_orders")
-    .select("id,order_reference,pickup_address,delivery_address,sender_name,sender_phone,recipient_name,recipient_phone,additional_stops,delivery_status,payment_status,payer,service_level,scheduled_at,delivery_status_events(id,new_status,created_at)")
+    .select("id,order_reference,pickup_address,delivery_address,sender_name,sender_phone,recipient_name,recipient_phone,additional_stops,delivery_status,payment_status,payer,service_level,scheduled_at,created_at,delivery_status_events(id,new_status,created_at)")
     .eq("id", id)
     .maybeSingle();
 
@@ -28,6 +29,8 @@ export default async function RiderOrderPage({ params }: { params: Promise<{ id:
   ]);
   const additionalStops=(order.additional_stops??[]) as Array<{address:string}>;
   const paymentCleared = verifiedPaymentClearance === true;
+  const dispatchPriority = getDispatchPriority(order);
+  const scheduledPickup = formatScheduledPickup(order.scheduled_at);
 
   return <>
     <p className="eyebrow">Assigned delivery</p>
@@ -35,6 +38,7 @@ export default async function RiderOrderPage({ params }: { params: Promise<{ id:
       <h1 className="break-words text-2xl font-extrabold text-navy sm:text-3xl">{order.order_reference}</h1>
       <span className="rounded-full bg-orange/10 px-4 py-2 text-sm font-bold capitalize text-orange">{order.delivery_status.replaceAll("_", " ")}</span>
     </div>
+    <div className={`mt-5 rounded-2xl border p-4 ${dispatchPriority.urgent ? "border-orange bg-orange/10" : "border-navy/10 bg-white"}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-extrabold text-navy">{dispatchPriority.label}</p><span className="rounded-full bg-navy px-3 py-1 text-xs font-extrabold uppercase text-white">{order.service_level}</span></div>{scheduledPickup ? <p className="mt-2 text-sm font-bold text-navy">Scheduled pickup: {scheduledPickup} WAT</p> : <p className="mt-2 text-sm text-slate">No fixed pickup time. Follow the priority order shown on your dashboard.</p>}</div>
     {returningAssignment ? <div className="mt-7 rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950">Return authorized by dispatch. Keep the parcel secure and hand it only to the confirmed sender or their authorized representative.</div> : paymentCleared ? <div className="mt-7 rounded-2xl bg-emerald-50 p-4 text-sm font-bold leading-6 text-emerald-950">All required payments are verified. Confirm the recipient before handing over the parcel.</div> : <div className="mt-7 rounded-2xl bg-amber-50 p-4 text-sm font-bold leading-6 text-amber-950">Do not hand over the parcel yet. A required payment or payment review is still outstanding. Keep the parcel and ask the payer to use the secure Dovid payment link. Contact dispatch if they need help.</div>}
     {!returningAssignment && order.payer !== "sender" && order.payment_status !== "paid" ? <ReceiverPaymentLink orderId={order.id}/> : null}
     {!returningAssignment ? <RiderStatusControls orderId={order.id} currentStatus={order.delivery_status as DeliveryStatus} paymentCleared={paymentCleared}/> : null}

@@ -5,24 +5,33 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ActionFeedback } from "@/components/ui/action-feedback";
 import { ReasonDialog } from "@/components/ui/reason-dialog";
+import { AvailabilityApprovalDialog } from "@/components/admin/availability-approval-dialog";
 import type { DispatchReadiness } from "@/features/dispatch/readiness";
+import { compareDispatchPriority, formatScheduledPickup, getDispatchPriority } from "@/features/dispatch/priority";
 
 type Rider = { id: string; full_name: string | null };
 type Vehicle = { id: string; code: string; registration_number: string | null; registration_verified_at: string | null; registration_verification_method: string | null; registration_verification_reference: string | null; manufacturer: string | null; model: string | null; model_year: number | null; operational_status: string; safety_status: string; assigned_rider_id: string | null; home_territory_codes: string[]; max_active_assignments: number; max_payload_weight_grams: number | null; cargo_length_mm: number | null; cargo_width_mm: number | null; cargo_height_mm: number | null; capacity_verified_at: string | null };
-type Request = { id: string; reference_code: string; decision: string; reason_code: string; road_distance_meters: number | null; created_at: string; request_payload: Record<string, unknown> };
-type Order = { id: string; order_reference: string; pickup_address: string; delivery_address: string; pickup_zone_id: string | null };
+type Request = { id: string; reference_code: string; decision: string; reason_code: string; road_distance_meters: number | null; created_at: string; request_payload: Record<string, unknown>; pricing_snapshot: Record<string, unknown> | null };
+type Order = { id: string; order_reference: string; pickup_address: string; delivery_address: string; pickup_zone_id: string | null; service_level: string; scheduled_at: string | null; created_at: string };
 
 const territoryOptions = [
   ["A", "Northeast"], ["B", "North / Central"], ["C", "City centre"],
   ["D", "South"], ["E", "West"], ["F", "Outskirts"],
 ] as const;
 
-export function DispatchConsole({ vehicles, riders, missingRiderNames, requests, orders, readiness }: { vehicles: Vehicle[]; riders: Rider[]; missingRiderNames: number; requests: Request[]; orders: Order[]; readiness: DispatchReadiness }) {
+function record(value: unknown) { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
+function text(value: unknown) { return typeof value === "string" && value.trim() ? value.trim() : null; }
+function amount(value: unknown) { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0; }
+function phoneHref(value: unknown) { const normalized = text(value)?.replace(/[^+\d]/g, "") ?? ""; return normalized.replace(/\D/g, "").length >= 7 ? `tel:${normalized}` : null; }
+function whatsappHref(value: unknown) { const normalized = text(value)?.replace(/\D/g, "") ?? ""; return normalized.length >= 7 ? `https://wa.me/${normalized.replace(/^0/, "234")}` : null; }
+function formatMoney(amountMinor: number) { return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(amountMinor / 100); }
+
+export function DispatchConsole({ vehicles, riders, missingRiderNames, requests, orders, readiness, canOverrideBelowFloor = false }: { vehicles: Vehicle[]; riders: Rider[]; missingRiderNames: number; requests: Request[]; orders: Order[]; readiness: DispatchReadiness; canOverrideBelowFloor?: boolean }) {
   const router = useRouter();
   const addBikeForm = useRef<HTMLFormElement>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [pending, setPending] = useState(false);
-  const [decision, setDecision] = useState<{ id: string; status: "approved" | "rejected" } | null>(null);
+  const [decision, setDecision] = useState<{ request: Request; status: "approved" | "rejected" } | null>(null);
   const [fleetSearch, setFleetSearch] = useState("");
   const [fleetStatus, setFleetStatus] = useState("all");
   const [fleetSafety, setFleetSafety] = useState("all");
@@ -35,6 +44,7 @@ export function DispatchConsole({ vehicles, riders, missingRiderNames, requests,
       return (!search || searchable.includes(search)) && (fleetStatus === "all" || vehicle.operational_status === fleetStatus) && (fleetSafety === "all" || vehicle.safety_status === fleetSafety) && (fleetYear === "all" || String(vehicle.model_year) === fleetYear);
     });
   }, [fleetSafety, fleetSearch, fleetStatus, fleetYear, vehicles]);
+  const prioritizedOrders = useMemo(() => [...orders].sort((left, right) => compareDispatchPriority(left, right)), [orders]);
 
   async function createVehicle(form: FormData) {
     setPending(true);
@@ -54,11 +64,11 @@ export function DispatchConsole({ vehicles, riders, missingRiderNames, requests,
     }
   }
 
-  async function decide(id: string, status: "approved" | "rejected", reason: string) {
+  async function decide(id: string, status: "approved" | "rejected", reason: string, pricing?: { priceMode: "calculated" | "custom"; approvedAmountMinor?: number }) {
     setPending(true);
     setFeedback(null);
     try {
-      const response = await fetch(`/api/admin/dispatch/requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, reason }) });
+      const response = await fetch(`/api/admin/dispatch/requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, reason, ...pricing }) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) return setFeedback({ text: body.error ?? "The availability request could not be updated.", ok: false });
       setDecision(null);
@@ -174,17 +184,46 @@ export function DispatchConsole({ vehicles, riders, missingRiderNames, requests,
       })}</div>
       {!vehicles.length ? <p className="rounded-3xl bg-white p-6 text-slate">No motorcycles are registered yet. Add the first bike above; it will remain offline until reviewed.</p> : filteredVehicles.length === 0 ? <p className="rounded-3xl bg-white p-6 text-slate">No motorcycles match these filters.</p> : null}
     </section>
-    <section><h2 className="text-xl font-extrabold text-navy">Manual availability requests</h2><div className="mt-4 grid gap-3">{requests.length ? requests.map((request) => <article key={request.id} className="rounded-3xl bg-white p-5 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-orange">{request.reference_code}</p><p className="mt-2 font-extrabold text-navy">{String(request.request_payload.pickupAddress ?? "Pickup")} → {String(request.request_payload.deliveryAddress ?? "Destination")}</p><p className="mt-2 text-sm text-slate">{request.decision.replaceAll("_", " ")} · {request.reason_code.replaceAll("_", " ")} · {request.road_distance_meters ? `${(request.road_distance_meters / 1000).toFixed(1)} km` : "Distance unavailable"}</p><div className="mt-4 grid gap-2 sm:flex"><Button disabled={pending} variant="outline" onClick={() => setDecision({ id: request.id, status: "approved" })}>Approve for follow-up</Button><Button disabled={pending} variant="ghost" onClick={() => setDecision({ id: request.id, status: "rejected" })}>Reject</Button></div></article>) : <p className="rounded-3xl bg-white p-6 text-slate">No pending requests.</p>}</div></section>
-    <section><h2 className="text-xl font-extrabold text-navy">Orders awaiting assignment</h2><div className="mt-4 grid gap-3">{orders.length ? orders.map((order) => <form key={order.id} action={(form) => assign(order, form)} className="grid min-w-0 gap-3 rounded-3xl bg-white p-5 shadow-sm"><p className="font-extrabold text-navy">{order.order_reference}</p><p className="break-words text-sm leading-6 text-slate">{order.pickup_address} → {order.delivery_address}</p><div className="grid min-w-0 gap-3 sm:grid-cols-2"><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Bike<select required name="vehicleId" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"><option value="">Choose a safety-cleared bike with capacity</option>{vehicles.map((vehicle) => { const ready = Boolean(vehicle.capacity_verified_at) && ["available", "assigned"].includes(vehicle.operational_status) && vehicle.safety_status === "cleared" && Boolean(vehicle.assigned_rider_id); return <option key={vehicle.id} value={vehicle.id} disabled={!ready}>{vehicle.registration_number || vehicle.code} · {vehicle.capacity_verified_at ? vehicle.operational_status : "capacity check needed"} · limit {vehicle.max_active_assignments}</option>; })}</select></label><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Rider<select required name="riderId" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"><option value="">Choose an active rider</option>{riders.map((rider) => <option key={rider.id} value={rider.id}>{rider.full_name}</option>)}</select></label></div><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Override reason (only if needed)<input name="overrideReason" placeholder="Explain why dispatch should use a different rider" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"/></label><Button className="w-full sm:w-auto" disabled={pending || !vehicles.some((vehicle) => Boolean(vehicle.capacity_verified_at) && ["available", "assigned"].includes(vehicle.operational_status) && vehicle.safety_status === "cleared" && vehicle.assigned_rider_id)} type="submit">Check remaining capacity and assign</Button></form>) : <p className="rounded-3xl bg-white p-6 text-slate">No orders are awaiting assignment.</p>}</div></section>
+    <section><h2 className="text-xl font-extrabold text-navy">Manual availability requests</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate">Review the customer, parcel, route and pricing snapshot before approving. Customer contact details are restricted to authorized dispatch staff.</p><div className="mt-4 grid gap-4">{requests.length ? requests.map((request) => {
+      const payload = request.request_payload;
+      const pricing = record(request.pricing_snapshot);
+      const internal = record(pricing.internal);
+      const calculatedAmountMinor = amount(pricing.customerTotalKobo);
+      const minimumProfitableAmountMinor = amount(internal.minimumProfitableCustomerTotalKobo) || null;
+      const senderPhone = phoneHref(payload.senderPhone);
+      const recipientPhone = phoneHref(payload.recipientPhone);
+      const notificationEmail = text(payload.notificationEmail);
+      const scheduledAt = text(payload.scheduledAt);
+      return <article key={request.id} className="min-w-0 rounded-3xl bg-white p-4 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-orange">{request.reference_code}</p><p className="mt-2 break-words font-extrabold text-navy">{String(payload.pickupAddress ?? "Pickup")} → {String(payload.deliveryAddress ?? "Destination")}</p></div><span className="rounded-full bg-orange/10 px-3 py-1 text-xs font-bold capitalize text-orange">{String(payload.serviceLevel ?? "standard")}</span></div>
+        <p className="mt-3 text-sm leading-6 text-slate">{request.decision.replaceAll("_", " ")} · {request.reason_code.replaceAll("_", " ")} · {request.road_distance_meters ? `${(request.road_distance_meters / 1000).toFixed(1)} km` : "Distance unavailable"}</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl bg-cloud p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-slate">Sender</p><p className="mt-2 break-words font-bold text-navy">{text(payload.senderName) ?? "Name unavailable"}</p><div className="mt-2 flex flex-wrap gap-3">{senderPhone ? <a className="inline-flex min-h-11 items-center font-bold text-orange" href={senderPhone}>Call sender</a> : null}{whatsappHref(payload.senderPhone) ? <a className="inline-flex min-h-11 items-center font-bold text-orange" href={whatsappHref(payload.senderPhone)!} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}</div></div>
+          <div className="rounded-2xl bg-cloud p-4"><p className="text-xs font-extrabold uppercase tracking-wide text-slate">Receiver</p><p className="mt-2 break-words font-bold text-navy">{text(payload.recipientName) ?? "Name unavailable"}</p><div className="mt-2 flex flex-wrap gap-3">{recipientPhone ? <a className="inline-flex min-h-11 items-center font-bold text-orange" href={recipientPhone}>Call receiver</a> : null}{whatsappHref(payload.recipientPhone) ? <a className="inline-flex min-h-11 items-center font-bold text-orange" href={whatsappHref(payload.recipientPhone)!} target="_blank" rel="noopener noreferrer">WhatsApp</a> : null}</div></div>
+        </div>
+        {notificationEmail ? <a className="mt-3 inline-flex min-h-11 max-w-full items-center break-all font-bold text-orange" href={`mailto:${notificationEmail}`}>Email {notificationEmail}</a> : null}
+        <dl className="mt-4 grid gap-3 rounded-2xl border border-navy/10 p-4 text-sm sm:grid-cols-2"><div><dt className="font-bold text-slate">Parcel</dt><dd className="mt-1 capitalize text-navy">{String(payload.packageCategory ?? "parcel")} · {String(payload.packageSize ?? "unknown")}{payload.oversized === true ? " · oversized" : ""}</dd></div><div><dt className="font-bold text-slate">Requested timing</dt><dd className="mt-1 text-navy">{scheduledAt ? new Date(scheduledAt).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "ASAP / no scheduled time"}</dd></div><div className="sm:col-span-2"><dt className="font-bold text-slate">Parcel notes</dt><dd className="mt-1 whitespace-pre-wrap text-navy">{text(payload.packageDescription) ?? "No additional parcel notes supplied."}</dd></div><div><dt className="font-bold text-slate">Calculated price</dt><dd className="mt-1 font-extrabold text-navy">{formatMoney(calculatedAmountMinor)}</dd></div><div><dt className="font-bold text-slate">Profitability floor</dt><dd className="mt-1 font-extrabold text-navy">{minimumProfitableAmountMinor ? formatMoney(minimumProfitableAmountMinor) : "Unavailable"}</dd></div></dl>
+        <div className="mt-4 grid gap-2 sm:flex"><Button disabled={pending || calculatedAmountMinor <= 0} variant="outline" onClick={() => setDecision({ request, status: "approved" })}>Review and approve price</Button><Button disabled={pending} variant="ghost" onClick={() => setDecision({ request, status: "rejected" })}>Reject</Button></div>
+      </article>;
+    }) : <p className="rounded-3xl bg-white p-6 text-slate">No pending requests.</p>}</div></section>
+    <section><h2 className="text-xl font-extrabold text-navy">Orders awaiting assignment</h2><p className="mt-2 text-sm leading-6 text-slate">The automatic queue selects due scheduled work, aged work, Express, standard, then future scheduled work. Manual assignment must preserve all capacity, safety and payment gates.</p><div className="mt-4 grid gap-3">{prioritizedOrders.length ? prioritizedOrders.map((order) => { const priority = getDispatchPriority(order); const scheduled = formatScheduledPickup(order.scheduled_at); return <form key={order.id} action={(form) => assign(order, form)} className="grid min-w-0 gap-3 rounded-3xl bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-extrabold text-navy">{order.order_reference}</p><span className={`rounded-full px-3 py-1 text-xs font-extrabold ${priority.urgent ? "bg-orange text-white" : "bg-cloud text-navy"}`}>{priority.label}</span></div>{scheduled ? <p className="text-sm font-bold text-navy">Scheduled pickup: {scheduled} WAT</p> : null}<p className="break-words text-sm leading-6 text-slate">{order.pickup_address} → {order.delivery_address}</p><div className="grid min-w-0 gap-3 sm:grid-cols-2"><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Bike<select required name="vehicleId" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"><option value="">Choose a safety-cleared bike with capacity</option>{vehicles.map((vehicle) => { const ready = Boolean(vehicle.capacity_verified_at) && ["available", "assigned"].includes(vehicle.operational_status) && vehicle.safety_status === "cleared" && Boolean(vehicle.assigned_rider_id); return <option key={vehicle.id} value={vehicle.id} disabled={!ready}>{vehicle.registration_number || vehicle.code} · {vehicle.capacity_verified_at ? vehicle.operational_status : "capacity check needed"} · limit {vehicle.max_active_assignments}</option>; })}</select></label><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Rider<select required name="riderId" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"><option value="">Choose an active rider</option>{riders.map((rider) => <option key={rider.id} value={rider.id}>{rider.full_name}</option>)}</select></label></div><label className="grid min-w-0 gap-2 text-sm font-bold text-navy">Override reason (only if needed)<input name="overrideReason" placeholder="Explain why dispatch should use a different rider" className="min-h-12 min-w-0 rounded-xl border p-3 font-normal"/></label><Button className="w-full sm:w-auto" disabled={pending || !vehicles.some((vehicle) => Boolean(vehicle.capacity_verified_at) && ["available", "assigned"].includes(vehicle.operational_status) && vehicle.safety_status === "cleared" && vehicle.assigned_rider_id)} type="submit">Check remaining capacity and assign</Button></form>; }) : <p className="rounded-3xl bg-white p-6 text-slate">No orders are awaiting assignment.</p>}</div></section>
     <ActionFeedback feedback={feedback} pending={pending} pendingText="Updating dispatch…" onDismiss={() => setFeedback(null)} />
-    <ReasonDialog
-      open={Boolean(decision)}
-      title={decision?.status === "approved" ? "Approve this route for follow-up?" : "Reject this route request?"}
-      description={decision?.status === "approved" ? "Approval records an operational decision only. It does not create an order or charge the customer." : "Record why this request cannot proceed so the decision remains auditable."}
-      confirmLabel={decision?.status === "approved" ? "Approve request" : "Reject request"}
+    <AvailabilityApprovalDialog
+      key={decision?.status === "approved" ? decision.request.id : "closed"}
+      request={decision?.status === "approved" ? { id: decision.request.id, reference_code: decision.request.reference_code, calculatedAmountMinor: amount(record(decision.request.pricing_snapshot).customerTotalKobo), minimumProfitableAmountMinor: amount(record(record(decision.request.pricing_snapshot).internal).minimumProfitableCustomerTotalKobo) || null } : null}
+      canOverrideBelowFloor={canOverrideBelowFloor}
       pending={pending}
       onCancel={() => setDecision(null)}
-      onConfirm={(reason) => decision ? decide(decision.id, decision.status, reason) : undefined}
+      onConfirm={(input) => decision ? decide(decision.request.id, "approved", input.reason, { priceMode: input.priceMode, approvedAmountMinor: input.approvedAmountMinor }) : undefined}
+    />
+    <ReasonDialog
+      open={decision?.status === "rejected"}
+      title="Reject this route request?"
+      description="Record why this request cannot proceed so the decision remains auditable."
+      confirmLabel="Reject request"
+      pending={pending}
+      onCancel={() => setDecision(null)}
+      onConfirm={(reason) => decision ? decide(decision.request.id, "rejected", reason) : undefined}
     />
   </div>;
 }

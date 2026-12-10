@@ -1,6 +1,6 @@
 import { describe,expect,it } from "vitest";
 import { DEFAULT_FINANCIAL_CONFIG,PROVISIONAL_RATE_CARD } from "@/features/pricing/defaults";
-import { calculateDeliveryQuote,eligibleCompetitorMedian,paymentProcessingFeeKobo,rateCardPrice } from "@/features/pricing/engine";
+import { applyOperationallyApprovedPrice,calculateDeliveryQuote,eligibleCompetitorMedian,paymentProcessingFeeKobo,rateCardPrice } from "@/features/pricing/engine";
 import type { FinancialConfig,QuoteEngineInput } from "@/features/pricing/types";
 
 const input:QuoteEngineInput={roadDistanceMeters:3000,serviceLevel:"standard",paymentMethod:"online"};
@@ -44,4 +44,27 @@ describe("competitor evidence and promotions",()=>{
 describe("quote lifecycle metadata",()=>{
   it("expires ten minutes after creation",()=>{const now=new Date("2026-11-12T12:00:00Z");expect(quote({now}).expiresAt).toBe("2026-11-12T12:10:00.000Z")});
   it("preserves the active configuration version",()=>{const cfg=config();cfg.version=7;expect(quote({},cfg).configVersion).toBe(7)});
+});
+
+describe("operationally approved request pricing",()=>{
+  it("freezes an approved gross NGN amount and recalculates its economics",()=>{
+    const cfg=config();
+    const original=quote({roadDistanceMeters:12000},cfg);
+    const approved=applyOperationallyApprovedPrice(original,825000,cfg,"online");
+    expect(approved.customerTotalKobo).toBe(825000);
+    expect(approved.includedCharges.reduce((total,charge)=>total+charge.amountKobo,0)).toBe(825000);
+    expect(approved.internal.pricingReason).toBe("OPERATIONALLY_APPROVED_PRICE");
+    expect(approved.internal.flags).toContain("OPERATIONALLY_APPROVED_FIXED_PRICE");
+    expect(approved.internal.paymentProcessingFeeKobo).toBe(paymentProcessingFeeKobo(825000,cfg,"online"));
+  });
+
+  it("keeps a below-floor approval auditable without mutating the normal price floor",()=>{
+    const cfg=config();
+    const original=quote({roadDistanceMeters:12000},cfg);
+    const approvedAmount=Math.max(0,original.internal.minimumProfitableCustomerTotalKobo-5000);
+    const approved=applyOperationallyApprovedPrice(original,approvedAmount,cfg,"bank_transfer");
+    expect(approved.internal.flags).toContain("APPROVED_PRICE_BELOW_MARGIN_FLOOR");
+    expect(original.customerTotalKobo).not.toBe(approved.customerTotalKobo);
+    expect(original.internal.flags).not.toContain("APPROVED_PRICE_BELOW_MARGIN_FLOOR");
+  });
 });

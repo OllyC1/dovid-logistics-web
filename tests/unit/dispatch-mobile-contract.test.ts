@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 describe("dispatch mobile layout", () => {
   const source = readFileSync("src/components/admin/dispatch-console.tsx", "utf8");
+  const approvalDialogSource = readFileSync("src/components/admin/availability-approval-dialog.tsx", "utf8");
   const runSource = readFileSync("src/components/admin/run-operations-console.tsx", "utf8");
   const rateCardsSource = readFileSync("src/app/(admin)/admin/rate-cards/page.tsx", "utf8");
   const riderOperationsSource = readFileSync("src/components/rider/delivery-operations-forms.tsx", "utf8");
@@ -86,5 +87,15 @@ describe("dispatch mobile layout", () => {
     expect(controlledFixturesSource).toContain('controlledE2E: true');
     expect(controlledFixturesSource).toContain('(activeFixtureCount ?? 0) >= 4');
     expect(controlledFixturesSource).not.toContain('"super_admin"');
+  });
+
+  it("keeps large-parcel approval usable at 375px and 390px", () => {
+    expect(approvalDialogSource).toContain("inset-x-3");
+    expect(approvalDialogSource).toContain("max-h-[calc(100dvh-1.5rem)]");
+    expect(approvalDialogSource).toContain("overflow-y-auto");
+    expect(approvalDialogSource).toContain("min-h-14");
+    expect(approvalDialogSource).toContain("min-h-12");
+    expect(approvalDialogSource).toContain("inputMode=\"decimal\"");
+    expect(approvalDialogSource).toContain("Approval creates no order, payment or rider assignment");
   });
 });

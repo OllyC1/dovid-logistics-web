@@ -9,6 +9,7 @@ export const deliveryQuoteRequestSchema = z.object({
   deliveryCoordinates: coordinates,
   packageCategory: z.enum(["document", "parcel", "food", "other"]),
   packageSize: z.enum(["small", "medium", "large"]),
+  packageDescription: z.string().trim().max(1_000).optional(),
   serviceLevel: z.enum(["standard", "express", "scheduled"]).default("standard"),
   paymentMethod: z.enum(["online", "bank_transfer"]).default("online"),
   additionalStops: z.array(additionalStop).max(5).default([]),

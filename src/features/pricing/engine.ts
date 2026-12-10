@@ -65,6 +65,51 @@ function priceEconomics(customerTotalKobo: number, operationalCostKobo: number, 
   return { taxKobo, grossChargeKobo, netRevenueKobo, paymentFeeKobo, profitKobo, marginBps };
 }
 
+function approvedGrossPriceEconomics(grossChargeKobo: number, operationalCostKobo: number, config: FinancialConfig, paymentMethod: QuoteEngineInput["paymentMethod"]) {
+  assertSafeInteger(grossChargeKobo, "approvedGrossChargeKobo");
+  if (grossChargeKobo < 0) throw new Error("Approved customer price cannot be negative");
+  const taxKobo = config.taxTreatment === "none"
+    ? 0
+    : config.taxTreatment === "exclusive"
+      ? grossChargeKobo - Math.floor((grossChargeKobo * 10_000) / (10_000 + config.taxRateBps))
+      : ceilDivide(grossChargeKobo * config.taxRateBps, 10_000 + config.taxRateBps);
+  const netRevenueKobo = grossChargeKobo - taxKobo;
+  const paymentFeeKobo = paymentProcessingFeeKobo(grossChargeKobo, config, paymentMethod);
+  const profitKobo = netRevenueKobo - operationalCostKobo - paymentFeeKobo;
+  const marginBps = netRevenueKobo > 0 ? Math.floor((profitKobo * 10_000) / netRevenueKobo) : -10_000;
+  return { taxKobo, grossChargeKobo, netRevenueKobo, paymentFeeKobo, profitKobo, marginBps };
+}
+
+export function applyOperationallyApprovedPrice(
+  result: QuoteEngineResult,
+  approvedAmountMinor: number,
+  config: FinancialConfig,
+  paymentMethod: QuoteEngineInput["paymentMethod"],
+) {
+  const economics = approvedGrossPriceEconomics(approvedAmountMinor, result.internal.operationalCostKobo, config, paymentMethod);
+  const belowFloor = approvedAmountMinor < result.internal.minimumProfitableCustomerTotalKobo;
+  const includedCharges: QuoteEngineResult["includedCharges"] = [{
+    label: "Approved delivery price",
+    amountKobo: approvedAmountMinor - economics.taxKobo,
+  }];
+  if (economics.taxKobo) includedCharges.push({ label: "Applicable tax", amountKobo: economics.taxKobo });
+  return {
+    ...result,
+    customerTotalKobo: approvedAmountMinor,
+    includedCharges,
+    internal: {
+      ...result.internal,
+      candidatePriceKobo: approvedAmountMinor,
+      taxKobo: economics.taxKobo,
+      paymentProcessingFeeKobo: economics.paymentFeeKobo,
+      estimatedProfitKobo: economics.profitKobo,
+      estimatedOperatingMarginBps: economics.marginBps,
+      pricingReason: "OPERATIONALLY_APPROVED_PRICE" as const,
+      flags: [...new Set([...result.internal.flags, "OPERATIONALLY_APPROVED_FIXED_PRICE", ...(belowFloor ? ["APPROVED_PRICE_BELOW_MARGIN_FLOOR"] : [])])],
+    },
+  } satisfies QuoteEngineResult;
+}
+
 function minimumProfitablePrice(operationalCostKobo: number, config: FinancialConfig, paymentMethod: QuoteEngineInput["paymentMethod"]) {
   if (config.targetOperatingMarginBps + config.paymentPercentageFeeBps[paymentMethod] >= 10_000) throw new Error("Pricing denominator must be positive");
   let low = 0;

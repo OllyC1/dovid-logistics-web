@@ -5,6 +5,7 @@ import { calculateDispatchCapacity } from "@/features/dispatch/readiness";
 import { evaluateOperatingSchedule, type OperatingSchedule } from "@/features/operations/scheduling";
 import { deliveryQuoteRequestSchema } from "@/features/pricing/quote-request";
 import { createQuoteFromContext, loadActivePricingContext, loadComparableCompetitorQuotes, loadPromotion } from "@/features/pricing/service";
+import { applyOperationallyApprovedPrice } from "@/features/pricing/engine";
 import { evaluateBookingEligibility, isWithinServiceHours } from "@/features/service-areas/eligibility";
 import { isPointInGeoJson } from "@/features/service-areas/contains";
 import type { ZoneGeoJson } from "@/features/service-areas/geometry";
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
     ]);
     if (!settings) throw new Error("Operational eligibility settings are unavailable");
 
-    let approvedRequest: { id: string; reference_code: string; status: string; review_reason: string | null } | null = null;
+    let approvedRequest: { id: string; reference_code: string; status: string; review_reason: string | null; approved_amount_minor: number | null; approved_currency: string | null; approval_price_mode: string | null } | null = null;
     if (parsed.data.approvalReference) {
       if (!parsed.data.approvalToken) return NextResponse.json({ error: "Open the secure approval link before continuing.", code: "APPROVAL_TOKEN_REQUIRED" }, { status: 403 });
       const { data: access } = await admin.from("availability_request_access_tokens")
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle();
       if (!access || new Date(access.expires_at) <= now) return NextResponse.json({ error: "This approval link is invalid or has expired.", code: "APPROVAL_TOKEN_INVALID" }, { status: 403 });
       const { data: request, error: requestError } = await admin.from("delivery_availability_requests")
-        .select("id,reference_code,status,review_reason,request_payload")
+        .select("id,reference_code,status,review_reason,request_payload,approved_amount_minor,approved_currency,approval_price_mode")
         .eq("id", access.availability_request_id)
         .eq("reference_code", parsed.data.approvalReference)
         .maybeSingle();
@@ -162,7 +163,10 @@ export async function POST(request: NextRequest) {
       admin.from("staff_memberships").select("user_id").eq("staff_role", "rider").eq("status", "active"),
       admin.from("profiles").select("id").eq("role", "rider")
     ]);
-    const result = createQuoteFromContext({ roadDistanceMeters: route.distanceMeters, serviceLevel: parsed.data.serviceLevel, paymentMethod: parsed.data.paymentMethod, additionalStops: parsed.data.additionalStops.length, oversized: parsed.data.oversized, promotions, competitorQuotes }, context);
+    const calculatedResult = createQuoteFromContext({ roadDistanceMeters: route.distanceMeters, serviceLevel: parsed.data.serviceLevel, paymentMethod: parsed.data.paymentMethod, additionalStops: parsed.data.additionalStops.length, oversized: parsed.data.oversized, promotions, competitorQuotes }, context);
+    const result = approvedRequest?.approved_amount_minor != null
+      ? applyOperationallyApprovedPrice(calculatedResult, approvedRequest.approved_amount_minor, context.config, parsed.data.paymentMethod)
+      : calculatedResult;
     const riderProfileIds = new Set((riderProfileResult.data ?? []).map((profile) => profile.id));
     const activeNamedRiderIds = (riderMembershipResult.data ?? [])
       .map((membership) => membership.user_id)
@@ -202,7 +206,7 @@ export async function POST(request: NextRequest) {
       oversized: parsed.data.oversized,
       oversizedRequiresApproval: approvedRequest ? false : settings.oversized_requires_manual_approval,
       estimatedProfitKobo: result.internal.estimatedProfitKobo,
-      allowBelowProfitabilityFloor: promotions.some((promotion) => promotion.allowBelowProfitabilityFloor)
+      allowBelowProfitabilityFloor: Boolean(approvedRequest) || promotions.some((promotion) => promotion.allowBelowProfitabilityFloor)
     });
     const enrichedPayload = {
       ...requestPayload,
@@ -215,7 +219,9 @@ export async function POST(request: NextRequest) {
       routeDurationSeconds: durationSeconds(route.duration),
       scheduleDecision: schedule.decision,
       scheduleReason: schedule.reason,
-      approvalReference: approvedRequest?.reference_code
+      approvalReference: approvedRequest?.reference_code,
+      availabilityRequestId: approvedRequest?.id,
+      approvedPriceMode: approvedRequest?.approval_price_mode,
     };
 
     if (decision.decision !== "standard_eligible") {
@@ -277,7 +283,7 @@ export async function POST(request: NextRequest) {
 
     const quoteId = crypto.randomUUID();
     const guestQuoteToken = randomBytes(32).toString("base64url");
-    const { error: quoteError } = await admin.from("quotes").insert({ id: quoteId, customer_id: null, pricing_rule_id: null, pricing_configuration_version_id: context.configurationVersionId, rate_card_id: context.rateCardId, request_payload: enrichedPayload, distance_meters: route.distanceMeters, amount_minor: result.customerTotalKobo, currency: result.currency, expires_at: result.expiresAt, status: "created", service_level: parsed.data.serviceLevel, payment_method: parsed.data.paymentMethod, duration_seconds: durationSeconds(route.duration), customer_breakdown: result.includedCharges, internal_breakdown: result.internal, pricing_flags: result.internal.flags, operational_approval_status: approvedRequest ? "approved" : "not_required" });
+    const { error: quoteError } = await admin.from("quotes").insert({ id: quoteId, customer_id: null, pricing_rule_id: null, pricing_configuration_version_id: context.configurationVersionId, rate_card_id: context.rateCardId, availability_request_id: approvedRequest?.id ?? null, request_payload: enrichedPayload, distance_meters: route.distanceMeters, amount_minor: result.customerTotalKobo, currency: result.currency, expires_at: result.expiresAt, status: "created", service_level: parsed.data.serviceLevel, payment_method: parsed.data.paymentMethod, duration_seconds: durationSeconds(route.duration), customer_breakdown: result.includedCharges, internal_breakdown: result.internal, pricing_flags: result.internal.flags, operational_approval_status: approvedRequest ? "approved" : "not_required" });
     if (quoteError) throw quoteError;
     const { error: costError } = await admin.from("quote_cost_estimates").insert({ quote_id: quoteId, estimated_operational_cost_kobo: result.internal.operationalCostKobo, minimum_profitable_price_kobo: result.internal.minimumProfitableCustomerTotalKobo, estimated_payment_fee_kobo: result.internal.paymentProcessingFeeKobo, estimated_tax_kobo: result.internal.taxKobo, estimated_profit_kobo: result.internal.estimatedProfitKobo, estimated_operating_margin_bps: result.internal.estimatedOperatingMarginBps, assumptions_snapshot: context.config });
     if (costError) { await admin.from("quotes").delete().eq("id", quoteId); throw costError; }
